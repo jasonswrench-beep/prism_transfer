@@ -677,7 +677,8 @@ pub fn prepare(ds: &Dataset, o: &WriteOptions) -> Prep {
         p.findings.push(Finding::lost_all(Topic::Missing, "The SAS missing value ._ became an ordinary missing value: Stata has the letters .a to .z only", under));
     }
     p.file_label(80, Unit::Chars);
-    p.labels(80, 32_000, Unit::Bytes);
+    p.labels(80, 32_000, Unit::Chars);
+    p.milliseconds();
     for c in &mut p.ds.columns {
         let v = &mut c.var;
         let ColumnData::Num(x) = &mut c.data else { continue };
@@ -685,13 +686,6 @@ pub fn prepare(ds: &Dataset, o: &WriteOptions) -> Prep {
             v.var_type = VarType::Number;
             v.extras = Extras { letters: std::mem::take(&mut v.extras.letters), ..Default::default() };
             p.findings.push(Finding::changed(Topic::Dates, &v.name, "Lengths of time became a number of seconds: Stata's times stay within one day", 1));
-        }
-        if matches!(v.var_type, VarType::DateTime | VarType::Time) {
-            let n = x.iter().filter(|y| !y.is_nan() && (*y * 1000.0 - (*y * 1000.0).round()).abs() > 0.02).count();
-            x.iter_mut().for_each(|y| *y = (*y * 1000.0).round() / 1000.0);
-            if n > 0 {
-                p.findings.push(Finding::lost(Topic::Dates, &v.name, "Parts of a second finer than a thousandth", n));
-            }
         }
         let before = v.value_labels.len();
         v.value_labels.retain(|l| l.value.num().is_some_and(|y| labelable(v.var_type, y)));

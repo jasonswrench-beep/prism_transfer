@@ -129,7 +129,7 @@ impl Prep {
             }
             for s in v.iter_mut().flatten() {
                 if unit.len(s) > max {
-                    *s = unit.cut(s, max).to_string();
+                    *s = unit.cut(s, max).trim_end_matches(' ').to_string();
                 }
             }
             self.findings.push(Finding::lost(Topic::Text, &c.var.name, format!("The end of long text: {} holds {max} {} in a cell", self.target, unit.word()), n));
@@ -259,7 +259,12 @@ impl Prep {
 
     /// Declared missing codes into Stata or SAS: each code gets a letter of its own, labelled with its meaning.
     pub fn codes_to_letters(&mut self, underscore: bool) {
-        for c in &mut self.ds.columns {
+        self.letters_for(underscore, |_| true);
+    }
+
+    /// The same for some variables only.
+    pub fn letters_for(&mut self, underscore: bool, which: fn(&Variable) -> bool) {
+        for c in self.ds.columns.iter_mut().filter(|c| which(&c.var)) {
             let v = &mut c.var;
             if v.missing.is_empty() {
                 continue;
@@ -423,6 +428,30 @@ impl Prep {
         }
     }
 
+    /// Declared codes on dates, where a date cannot be declared missing: those cells become empty, because a stand-in
+    /// date must not pass for a real one.
+    pub fn empty_date_codes(&mut self) {
+        for c in self.ds.columns.iter_mut().filter(|c| c.var.var_type.is_time() && !c.var.missing.is_empty()) {
+            let m = std::mem::take(&mut c.var.missing);
+            let ColumnData::Num(x) = &mut c.data else { continue };
+            let n = replace(x, |y| m.declares(y).then_some(f64::NAN)).len();
+            c.var.value_labels.retain(|l| !l.value.num().is_some_and(|y| m.declares(y)));
+            self.findings.push(Finding::lost(Topic::Missing, &c.var.name, format!("Why dates are missing: {} cannot mark a date as a missing code, so those cells are empty", self.target), n.max(1)));
+        }
+    }
+
+    /// Times into a format that keeps thousandths of a second.
+    pub fn milliseconds(&mut self) {
+        for c in self.ds.columns.iter_mut().filter(|c| matches!(c.var.var_type, VarType::DateTime | VarType::Time)) {
+            let ColumnData::Num(x) = &mut c.data else { continue };
+            let n = x.iter().filter(|y| !y.is_nan() && (*y * 1000.0 - (*y * 1000.0).round()).abs() > 0.02).count();
+            x.iter_mut().for_each(|y| *y = (*y * 1000.0).round() / 1000.0);
+            if n > 0 {
+                self.findings.push(Finding::lost(Topic::Dates, &c.var.name, "Parts of a second finer than a thousandth", n));
+            }
+        }
+    }
+
     /// Missing letters into a format with only empty cells.
     pub fn drop_letters(&mut self) {
         for c in &mut self.ds.columns {
@@ -437,9 +466,9 @@ impl Prep {
     }
 
     /// Dates into a format with none: ISO text.
-    pub fn dates_to_text(&mut self) {
+    pub fn dates_to_text(&mut self, which: fn(&Column) -> bool) {
         for c in &mut self.ds.columns {
-            if !c.var.var_type.is_time() {
+            if !c.var.var_type.is_time() || !which(c) {
                 continue;
             }
             let ColumnData::Num(x) = &c.data else { continue };
@@ -450,6 +479,12 @@ impl Prep {
                 _ => "09:30:00",
             };
             self.findings.push(Finding::changed(Topic::Dates, &c.var.name, format!("Dates and times became text such as {example}: {} has no dates", self.target), 1));
+            // Labels and codes stay with the text they belong to.
+            let t = c.var.var_type;
+            let word = |s: &mut Scalar| *s = Scalar::Text(s.num().map_or_else(String::new, |y| dates::show(t, y)));
+            c.var.value_labels.iter_mut().for_each(|l| word(&mut l.value));
+            c.var.missing.codes.iter_mut().for_each(word);
+            c.var.missing.range = None;
             c.var.var_type = VarType::Text;
             c.var.extras = Extras::default();
         }
