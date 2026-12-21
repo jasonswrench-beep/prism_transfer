@@ -1,0 +1,23 @@
+[package]
+name = "transfer-formats"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+transfer-model.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+encoding_rs.workspace = true
+calamine.workspace = true
+rust_xlsxwriter.workspace = true
+zip.workspace = true
+sas7bdat.workspace = true
+rusqlite.workspace = true
+flate2.workspace = true
+bzip2-rs.workspace = true
+lzma-rs.workspace = true
+tempfile.workspace = true

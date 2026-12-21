@@ -1,0 +1,19 @@
+[package]
+name = "transfer-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+transfer-model.workspace = true
+transfer-formats.workspace = true
+transfer-qda.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

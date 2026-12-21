@@ -1,0 +1,16 @@
+[package]
+name = "transfer-qda"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+transfer-model.workspace = true
+transfer-formats.workspace = true
+quick-xml.workspace = true
+zip.workspace = true
+sha2.workspace = true
+encoding_rs.workspace = true

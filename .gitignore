@@ -1,0 +1,13 @@
+/target
+/app/src-tauri/target
+/app/src-tauri/gen
+/app/ui/node_modules
+/app/ui/dist
+/fuzz/target
+/fuzz/corpus
+/fuzz/artifacts
+# Real study data is never committed. Every fixture is synthetic and lives in tests/fixtures.
+/local-check/
+/.claude/
+*.tsbuildinfo
+__pycache__/

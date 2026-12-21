@@ -1,0 +1,29 @@
+Prism Transfer
+Copyright 2026 Jason S. Wrench and the Prism Transfer contributors
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+---
+
+Parts of this program started as code from these repositories, all under the Apache License 2.0, at
+https://github.com/jasonswrench-beep/. Prism Transfer does not depend on them when it is built or run.
+
+- Prism-Codebook, commit fdd8db41699857759ef042ef1155fc86ddc258a6: the data model, the delimited text, spreadsheet,
+  .sav, .dta and .rds code, the build scripts and the look of the window.
+- prism_statistics, commit 44bd6a8c1f3c479c5649d4a265d7df744bde9598: reading .sas7bdat, .sas7bcat and .jasp files.
+- openstage-core, commit 38f3abb3dc0e28558d4ca7d7bda0bc0e1fd11c3b: the written .pstat specification (PSTAT-1), and its
+  checker, which is used only in tests.
+- prismqda, commit 2f55682814db1217ba871e619d7133fd96d4fd22: reading and writing .qdpx, .qdc and transcripts.
+- prism_transcription, commit 36a687c7650d3b4c7c0927277663e5a83a760452: transcripts as .qdpx.
+
+The Rust crates and npm packages built into the program are listed, each with its license, in THIRD-PARTY.md.

@@ -1,0 +1,46 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/transfer-model",
+    "crates/transfer-formats",
+    "crates/transfer-qda",
+    "crates/transfer-engine",
+    "crates/transfer-cli",
+]
+exclude = ["app/src-tauri", "fuzz"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.92"
+license = "Apache-2.0"
+authors = ["Prism Transfer contributors"]
+publish = false
+
+[workspace.dependencies]
+transfer-model = { path = "crates/transfer-model" }
+transfer-formats = { path = "crates/transfer-formats" }
+transfer-qda = { path = "crates/transfer-qda" }
+transfer-engine = { path = "crates/transfer-engine" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+encoding_rs = "0.8"
+calamine = { version = "0.40", default-features = false }
+rust_xlsxwriter = { version = "0.107", default-features = false }
+quick-xml = "0.43"
+zip = { version = "9.10", default-features = false, features = ["deflate"] }
+sas7bdat = { version = "0.10.5", default-features = false }
+rusqlite = { version = "0.44", features = ["bundled"] }
+flate2 = "1.1"
+bzip2-rs = "0.1.2"
+lzma-rs = "0.3"
+sha2 = "0.11"
+toml = "1.2"
+tempfile = "3"
+
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
