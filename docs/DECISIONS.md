@@ -44,3 +44,4 @@ Choices made while building, each with its reason. The specification comes first
 40. **Outside programs are checked in both directions:** they read what is written here, and files they wrote are read here. A round trip alone cannot find a mistake that the reader and the writer share.
 41. **`SIGN PRISM TRANSFER INSTALLER.bat`** builds and signs in one step, because every program inside the installer is signed as well. Only the owner runs it.
 42. **The icon is the owner's official set, in its charcoal version**, for the program, the installer, the Mac bundle and the window's header. The other Prism programs use the same dark tile, and the Mac file comes only that way. The transparent version is for the website.
+43. **Release number 0.1.1** carries the official icons. The `v0.1.0` tag was already on GitHub, and a pushed tag does not move.
