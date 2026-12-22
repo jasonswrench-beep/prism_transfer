@@ -99,6 +99,14 @@ fn qualcoder() -> (Vec<u8>, &'static str) {
     (package(&[("project.qde", x.as_bytes()), ("sources/talk.txt", text.as_bytes()), ("sources/leaflet", &pdf())]), one)
 }
 
+/// Writes tests/fixtures/qualcoder-bus-ride.qdpx, for the fuzzer and for trying the program:
+/// `cargo test -p transfer-qda --test qda -- --ignored make_the_fixture`
+#[test]
+#[ignore]
+fn make_the_fixture() {
+    std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/qualcoder-bus-ride.qdpx"), qualcoder().0).unwrap();
+}
+
 /// The words each coding is on, with its code and coder.
 fn words(p: &Project) -> Vec<(String, String, String)> {
     let mut out = Vec::new();

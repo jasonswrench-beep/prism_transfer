@@ -274,7 +274,8 @@ fn members<'a>(b: &'a [u8], enc: &Decoder) -> Result<Vec<Member<'a>>> {
         let name = enc.padded(&d1[8..if v8 { 40 } else { 16 }]);
         let label = enc.padded(&d2[32..72]);
         let h = rec(i + 4).and_then(|r| header(r, word("NAMESTR", "NAMSTV8"))).ok_or_else(cut_short)?;
-        let n = number_in(&h[6..10]).or_else(|| number_in(&h[4..10])).ok_or_else(cut_short)?;
+        // Four digits, and six in version 8, which holds more variables.
+        let n = number_in(&h[if v8 { 4 } else { 6 }..10]).or_else(|| number_in(&h[6..10])).ok_or_else(cut_short)?;
         let start = (i + 5) * REC;
         let block = b.get(start..start + n * size).ok_or_else(cut_short)?;
         let mut vars: Vec<XVar> = block

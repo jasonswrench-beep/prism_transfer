@@ -153,3 +153,20 @@ fn files_are_known_by_what_is_in_them() {
     }
     assert!(open(&d.path().join("gone.sav"), None, &ReadOptions::default()).unwrap_err().message.contains("not there"));
 }
+
+#[test]
+fn ten_thousand_variables() {
+    let d = tempfile::tempdir().unwrap();
+    let ds = Dataset::new("wide", (0..10_001).map(|k| Column::num(&format!("v{k}"), vec![f64::from(k), 2.0])).collect());
+    let src = Opened::of(&d.path().join("none"), Format::Spss, ds);
+    std::thread::scope(|s| {
+        for f in Format::ALL.iter().filter(|f| Format::Spss.goes_to(**f)) {
+            let (src, d) = (&src, d.path());
+            s.spawn(move || {
+                let to = d.join(format!("w.{}", f.ext()));
+                assert!(transfer(src, &Selection::default(), &Target::new(*f), &to).unwrap_or_else(|e| panic!("{f:?}: {e}")).size.contains("10,001 variables"));
+                assert_eq!(read(&to).data.columns[10_000].nums().unwrap(), [10_000.0, 2.0], "{f:?}");
+            });
+        }
+    });
+}

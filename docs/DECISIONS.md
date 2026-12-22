@@ -38,3 +38,5 @@ Choices made while building, each with its reason. The specification comes first
 34. **The help pages are the files in `docs/guide`**, built into the program, so the two cannot differ.
 35. **If the file changed since it was opened, it is read again** before the check and the transfer.
 36. **Variables and cases can be chosen when the new file is a table.** A project or a codebook is copied whole.
+37. **The fuzzer is a program of this repository** (`crates/transfer-engine/examples/fuzz.rs`) that damages sound files, also inside archives and compressed data. The usual coverage-guided tools need a nightly Rust compiler. It first proves that it sees a planted fault. `.xls` and `.xlsb` files have no synthetic sample to start from, so for them only wrong and damaged beginnings are tried.
+38. **Measured limits.** A CSV of 1,000,000 cases and 30 variables (134 MB) becomes .sav, .dta or .rds in about 20 seconds with 1.8 GB of memory. Files past 2 GB, or that unpack to more than 4 GB, get a plain message.
