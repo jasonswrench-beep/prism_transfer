@@ -123,9 +123,12 @@ impl Project {
         self.root.one("Sources").map_or(&[], |s| &s.kids)
     }
 
-    /// "3 documents, 12 codes and 40 codings".
+    /// "3 documents, 12 codes and 40 codings", or "2 documents and 4 cases" before anything is coded.
     pub fn size(&self) -> String {
         let n = |k: &str| self.root.count(k) as u64;
+        if n("Code") + n("Coding") == 0 && n("Case") > 0 {
+            return format!("{} and {}", plural(self.sources().len() as u64, "document", "documents"), plural(n("Case"), "case", "cases"));
+        }
         format!("{}, {} and {}", plural(self.sources().len() as u64, "document", "documents"), plural(n("Code"), "code", "codes"), plural(n("Coding"), "coding", "codings"))
     }
 

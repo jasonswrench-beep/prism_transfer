@@ -56,7 +56,7 @@ pub fn table_size(d: &Dataset) -> String {
     format!("{} and {}", plural(d.n_rows as u64, "case", "cases"), plural(d.columns.len() as u64, "variable", "variables"))
 }
 
-fn stamp(path: &Path) -> f64 {
+pub(crate) fn stamp(path: &Path) -> f64 {
     std::fs::metadata(path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0.0, |d| d.as_secs() as f64)
 }
 

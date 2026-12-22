@@ -143,6 +143,10 @@ pub fn delimiter_word(c: char) -> String {
 }
 
 impl Saved {
+    pub(crate) fn blank() -> Saved {
+        Saved { version: 1, input: Input::default(), output: Out::default(), variables: Variables::default(), cases: Cases::default(), codebook: Book::default(), choices: Choices::default() }
+    }
+
     pub fn parse(s: &str) -> Result<Saved> {
         #[derive(Deserialize)]
         struct V {

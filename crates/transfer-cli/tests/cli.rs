@@ -30,7 +30,7 @@ fn every_command_and_its_exit_code() {
     std::fs::write(p.join("t1.txt"), "Ann: One.\nBo: Two.\nAnn: Three.\n").unwrap();
     std::fs::write(p.join("t2.txt"), "Ann: One.\nBo: Two.\nAnn: Three.\n").unwrap();
     let (code, said) = run(p, &["convert", "t1.txt", "t2.txt", "t.qdpx", "--save", "t.prismtransfer"]);
-    assert!(code == 0 && said.contains("2 documents, 0 codes and 0 codings transferred"), "{said}");
+    assert!(code == 0 && said.contains("2 documents and 4 cases transferred"), "{said}");
     let first = std::fs::read(p.join("t.qdpx")).unwrap();
     assert_eq!(run(p, &["run", "t.prismtransfer", "--overwrite"]).0, 0);
     assert_eq!(std::fs::read(p.join("t.qdpx")).unwrap(), first);

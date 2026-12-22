@@ -1,0 +1,23 @@
+# QDA project (.qdpx)
+
+The open REFI-QDA standard for moving a whole project between programs for qualitative analysis. **Reads and writes** .qdpx.
+
+## What a copy keeps
+
+- Everything the standard describes: coders, codes, documents, selections, codings, notes, cases, variables, sets and links
+- It also repairs known problems, such as codings that sit a few letters off because of line breaks. Each repair is listed.
+
+## As a table
+
+A project can also become a file for statistics, with one row for each case:
+
+- `case_id`, `case_name`, and the variables of the case
+- `documents`, the number of documents the case holds
+- for each code, `code_1_present` (0 or 1) and `code_1_count`, with the code's full name as the label
+
+A code's count holds its own codings, and not those of the codes under it. A case without a document has missing values, not 0. If the project has no cases, there is one row for each document.
+
+## Good to know
+
+- Some projects point to recordings outside the file. They stay outside unless you choose to take them in, under Format settings.
+- Project files that only one program can open are not read. In that program, export the project as REFI-QDA.

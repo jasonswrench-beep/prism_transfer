@@ -33,3 +33,8 @@ Choices made while building, each with its reason. The specification comes first
 29. **Outside files are taken in only when agreed, only from drives of this computer, and only documents, pictures and recordings.** A project cannot use this to collect other files.
 30. **The parent in a codebook table is a name**, or the whole path ("Barriers > Cost") when several codes share the name. A parent with no row of its own becomes a group.
 31. **The PDF reader `hayro-syntax`** (MIT or Apache 2.0) reads page sizes only, to put areas from QualCoder right.
+32. **The window's settings are a saved transfer.** What is shown, saved and run is one thing, so a saved transfer cannot do something else than the window did.
+33. **Check for updates opens the download page in the browser.** The program itself then has no code that connects to anything.
+34. **The help pages are the files in `docs/guide`**, built into the program, so the two cannot differ.
+35. **If the file changed since it was opened, it is read again** before the check and the transfer.
+36. **Variables and cases can be chosen when the new file is a table.** A project or a codebook is copied whole.

@@ -8,6 +8,7 @@ pub mod format;
 pub mod open;
 pub mod saved;
 pub mod select;
+pub mod session;
 pub mod transfer;
 
 pub use format::Format;
