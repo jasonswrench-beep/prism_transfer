@@ -24,3 +24,12 @@ Choices made while building, each with its reason. The specification comes first
 20. **Choosing fewer variables or cases is not a loss.** The result says how many went across, under "Good to know", and the exit code stays 0.
 21. **In a folder, two files with one name** (wave1.sav and wave1.csv) become wave1 and wave1_2.
 22. **Tests make up datasets and send each through every format.** Any difference that the findings do not mention fails the test. `PT_SEEDS=from-to` runs more of them.
+23. **A QDA project is held as the standard's own tree of elements**, checked against its rules, not as a set of new types. Everything the standard knows goes through a copy untouched, and everything else is counted and listed. The specification's list of parts (coders, codes, sources and so on) is the list of elements.
+24. **A `.txt` file is a transcript when it has speaker names or reads as sentences**, and a table when its lines hold the same separators. "Read this file as" settles a wrong guess.
+25. **Several transcripts opened together make one project.** A speaker name found in two of them makes two cases, because "Interviewer" or "P1" need not be the same person.
+26. **ELAN's second copy of a transcript goes back on the recording's transcript**, between sync points. A sync point made for this has a place in the text and no time, because the time is not known.
+27. **A selection coded by several people becomes one selection for each**, at the same place, since some programs take the coder from the selection. The case table counts places, so its counts do not change.
+28. **Documents' own variables go to their case** when all the documents of the case agree. Otherwise they are listed as lost.
+29. **Outside files are taken in only when agreed, only from drives of this computer, and only documents, pictures and recordings.** A project cannot use this to collect other files.
+30. **The parent in a codebook table is a name**, or the whole path ("Barriers > Cost") when several codes share the name. A parent with no row of its own becomes a group.
+31. **The PDF reader `hayro-syntax`** (MIT or Apache 2.0) reads page sizes only, to put areas from QualCoder right.

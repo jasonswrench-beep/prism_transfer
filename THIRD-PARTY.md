@@ -11,6 +11,11 @@ The window is drawn by the web view built into the system: on Windows the instal
 | Crate | Version | License |
 |---|---|---|
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
+| anstream | 1.0.1 | MIT OR Apache-2.0 |
+| anstyle | 1.0.15 | MIT OR Apache-2.0 |
+| anstyle-parse | 1.0.1 | MIT OR Apache-2.0 |
+| anstyle-query | 1.1.6 | MIT OR Apache-2.0 |
+| anstyle-wincon | 3.0.12 | MIT OR Apache-2.0 |
 | atoi_simd | 0.18.1 | MIT OR Apache-2.0 |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 |
 | block-buffer | 0.12.3 | MIT OR Apache-2.0 |
@@ -24,7 +29,12 @@ The window is drawn by the web view built into the system: on Windows the instal
 | cfb | 0.17.0 | MIT |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
 | cfg_aliases | 0.2.2 | MIT |
+| clap | 4.6.10 | MIT OR Apache-2.0 |
+| clap_builder | 4.6.10 | MIT OR Apache-2.0 |
+| clap_derive | 4.6.9 | MIT OR Apache-2.0 |
+| clap_lex | 1.1.2 | MIT OR Apache-2.0 |
 | codepage | 0.1.3 | Apache-2.0 OR MIT |
+| colorchoice | 1.0.6 | MIT OR Apache-2.0 |
 | const-oid | 0.10.3 | Apache-2.0 OR MIT |
 | constant_time_eq | 0.6.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 |
 | core_detect | 1.0.0 | MIT/Apache-2.0 |
@@ -53,8 +63,11 @@ The window is drawn by the web view built into the system: on Windows the instal
 | getrandom | 0.4.4 | MIT OR Apache-2.0 |
 | hashbrown | 0.17.2 | MIT OR Apache-2.0 |
 | hashlink | 0.12.3 | MIT OR Apache-2.0 |
+| hayro-syntax | 0.10.0 | Apache-2.0 OR MIT |
+| heck | 0.5.0 | MIT OR Apache-2.0 |
 | hybrid-array | 0.4.16 | MIT OR Apache-2.0 |
 | indexmap | 2.15.0 | Apache-2.0 OR MIT |
+| is_terminal_polyfill | 1.70.2 | MIT OR Apache-2.0 |
 | itoa | 1.0.19 | MIT OR Apache-2.0 |
 | libc | 0.2.192 | MIT OR Apache-2.0 |
 | libsqlite3-sys | 0.41.0 | MIT |
@@ -62,10 +75,12 @@ The window is drawn by the web view built into the system: on Windows the instal
 | lzma-rs | 0.3.0 | MIT |
 | memchr | 2.8.4 | Unlicense OR MIT |
 | memmap2 | 0.9.12 | MIT OR Apache-2.0 |
+| miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
 | multiversion_no_op | 1.0.0 | Apache-2.0 OR MIT |
 | nix | 0.32.0 | MIT |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 |
+| once_cell_polyfill | 1.70.2 | MIT OR Apache-2.0 |
 | pkg-config | 0.3.34 | MIT OR Apache-2.0 |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 |
 | quick-xml | 0.42.0 | MIT |
@@ -75,6 +90,7 @@ The window is drawn by the web view built into the system: on Windows the instal
 | rayon-core | 1.13.0 | MIT OR Apache-2.0 |
 | rusqlite | 0.44.0 | MIT |
 | rust_xlsxwriter | 0.107.0 | MIT OR Apache-2.0 |
+| rustc-hash | 2.1.5 | Apache-2.0 OR MIT |
 | rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 |
 | sas7bdat | 0.10.5 | MIT |
@@ -89,6 +105,7 @@ The window is drawn by the web view built into the system: on Windows the instal
 | simd-adler32 | 0.3.10 | MIT |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 |
 | smallvec | 1.16.7 | MIT OR Apache-2.0 |
+| strsim | 0.11.1 | MIT |
 | syn | 2.0.119 | MIT OR Apache-2.0 |
 | syn | 3.0.10 | MIT OR Apache-2.0 |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 |
@@ -100,6 +117,7 @@ The window is drawn by the web view built into the system: on Windows the instal
 | typed-path | 0.13.0 | MIT OR Apache-2.0 |
 | typenum | 1.20.1 | MIT OR Apache-2.0 |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
+| utf8parse | 0.2.2 | Apache-2.0 OR MIT |
 | uuid | 1.29.3 | Apache-2.0 OR MIT |
 | vcpkg | 0.2.15 | MIT/Apache-2.0 |
 | web-time | 1.1.0 | MIT OR Apache-2.0 |
@@ -172,7 +190,6 @@ The window is drawn by the web view built into the system: on Windows the instal
 | getrandom | 0.3.4 | MIT OR Apache-2.0 |
 | glob | 0.3.4 | MIT OR Apache-2.0 |
 | hashbrown | 0.12.3 | MIT OR Apache-2.0 |
-| heck | 0.5.0 | MIT OR Apache-2.0 |
 | html5ever | 0.40.1 | MIT OR Apache-2.0 |
 | http | 1.6.0 | MIT OR Apache-2.0 |
 | ico | 0.6.0 | MIT |
@@ -195,7 +212,6 @@ The window is drawn by the web view built into the system: on Windows the instal
 | lock_api | 0.4.14 | MIT OR Apache-2.0 |
 | markup5ever | 0.40.0 | MIT OR Apache-2.0 |
 | mime | 0.3.18 | MIT OR Apache-2.0 |
-| miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
 | muda | 0.22.3 | Apache-2.0 OR MIT |
 | new_debug_unreachable | 1.0.6 | MIT |
 | num-conv | 0.2.2 | MIT OR Apache-2.0 |
@@ -228,7 +244,6 @@ The window is drawn by the web view built into the system: on Windows the instal
 | regex-automata | 0.4.19 | MIT OR Apache-2.0 |
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 |
 | rfd | 0.18.0 | MIT |
-| rustc-hash | 2.1.5 | Apache-2.0 OR MIT |
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 |
 | same-file | 1.0.6 | Unlicense/MIT |
 | schemars | 0.8.22 | MIT |
@@ -248,7 +263,6 @@ The window is drawn by the web view built into the system: on Windows the instal
 | static_vcruntime | 3.0.0 | MIT OR Apache-2.0 OR Zlib |
 | string_cache | 0.11.0 | MIT OR Apache-2.0 |
 | string_cache_codegen | 0.11.2 | MIT OR Apache-2.0 |
-| strsim | 0.11.1 | MIT |
 | synstructure | 0.14.0 | MIT |
 | tao | 0.38.0 | Apache-2.0 |
 | tauri | 2.13.1 | Apache-2.0 OR MIT |

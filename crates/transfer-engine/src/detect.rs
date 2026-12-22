@@ -1,7 +1,7 @@
 //! Recognising a file from what is in it. The name is only a hint, and only for plain text.
 
 use crate::Format;
-use std::io::Cursor;
+use std::io::{Cursor, Read};
 use transfer_model::{Error, Result};
 
 const SAS7BDAT: [u8; 32] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xc2, 0xea, 0x81, 0x60, 0xb3, 0x14, 0x11, 0xcf, 0xbd, 0x92, 0x08, 0x00, 0x09, 0xc7, 0x31, 0x8c, 0x18, 0x1f, 0x10, 0x11];
@@ -56,8 +56,14 @@ pub fn detect(b: &[u8], name: &str) -> Result<Format> {
 }
 
 fn zipped(b: &[u8]) -> Result<Format> {
-    let z = zip::ZipArchive::new(Cursor::new(b)).map_err(|_| Error::damaged("This file is damaged, or only part of it was copied. Ask for a new copy."))?;
+    let mut z = zip::ZipArchive::new(Cursor::new(b)).map_err(|_| Error::damaged("This file is damaged, or only part of it was copied. Ask for a new copy."))?;
     let has = |n: &str| z.file_names().any(|f| f.is_ok_and(|f| f.eq_ignore_ascii_case(n)));
+    if z.file_names().any(|f| f.is_ok_and(|f| f.to_lowercase().ends_with(".qde"))) {
+        return Ok(Format::Qdpx);
+    }
+    if has("word/document.xml") {
+        return Ok(Format::Transcript);
+    }
     if has("xl/workbook.xml") || has("xl/workbook.bin") {
         return Ok(Format::Excel);
     }
@@ -68,6 +74,11 @@ fn zipped(b: &[u8]) -> Result<Format> {
         return Ok(Format::Pstat);
     }
     if has("mimetype") && has("content.xml") {
+        let mut kind = String::new();
+        drop(z.by_name("mimetype").map(|f| f.take(200).read_to_string(&mut kind)));
+        if kind.contains("opendocument.text") {
+            return Err(Error::unsupported("This is an OpenDocument text. Open it in its own program, save it as .docx, then open that file here."));
+        }
         return Ok(Format::Excel);
     }
     Err(Error::unsupported("This is a ZIP archive, not a data file. Unpack it first, then open the file inside."))
@@ -81,9 +92,39 @@ fn text(b: &[u8], ext: &str) -> Result<Format> {
     }
     let t = String::from_utf8_lossy(head);
     let start = t.trim_start_matches('\u{feff}').trim_start();
+    if start.starts_with('<') {
+        // The name of the first element, past the declaration and any comments.
+        let mut s = start;
+        while s.starts_with("<?") || s.starts_with("<!--") {
+            s = s.split_once(if s.starts_with("<?") { "?>" } else { "-->" }).map_or("", |x| x.1).trim_start();
+        }
+        let first: String = s.trim_start_matches('<').chars().take_while(|c| c.is_alphanumeric() || *c == ':').collect();
+        match first.rsplit(':').next() {
+            Some("CodeBook") => return Ok(Format::Qdc),
+            Some("Project") if head.windows(7).any(|w| w == b"QDA-XML") => return Err(Error::unsupported("This is the inside of a QDA project without its documents. Open the .qdpx file it came from.")),
+            _ => {}
+        }
+    }
+    if start.starts_with("WEBVTT") || (start.lines().take(3).any(|l| l.contains("-->")) && start.contains(':')) {
+        return Ok(Format::Transcript);
+    }
     if start.starts_with("<?xml") || start.to_ascii_lowercase().starts_with("<!doctype") || start.to_ascii_lowercase().starts_with("<html") {
         return Err(Error::unsupported("This is a web page or an XML file, not a data file. If it opens in Excel, open it there and save it as .xlsx."));
     }
-    let _ = ext;
+    // A .txt file may be a table or what people said. Lines with the same separators are a table.
+    if ext == "txt" && !in_columns(start) {
+        let lines = start.lines().filter(|l| !l.trim().is_empty()).count().max(1);
+        if transfer_qda::transcript::has_speakers(start) || start.split_whitespace().count() / lines >= 6 {
+            return Ok(Format::Transcript);
+        }
+    }
     Ok(Format::Csv)
+}
+
+fn in_columns(t: &str) -> bool {
+    let lines: Vec<&str> = t.lines().filter(|l| !l.trim().is_empty()).take(20).collect();
+    ['\t', ',', ';', '|'].iter().any(|d| {
+        let n = lines.first().map_or(0, |l| l.matches(*d).count());
+        n > 0 && lines.len() > 1 && lines[..lines.len() - usize::from(lines.len() == 20)].iter().all(|l| l.matches(*d).count() == n)
+    })
 }

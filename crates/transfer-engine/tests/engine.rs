@@ -29,7 +29,7 @@ fn a_file_is_never_replaced_without_leave() {
     assert_eq!(std::fs::read(&out).unwrap(), b"mine");
     t.overwrite = true;
     let done = transfer(&src, &Selection::default(), &t, &out).unwrap();
-    assert_eq!((done.cases, done.variables), (4, 4));
+    assert_eq!(done.size, "4 cases and 4 variables");
     // Never the source itself, even with leave.
     t.format = Format::Csv;
     assert!(transfer(&src, &Selection::default(), &t, &d.path().join("wave1.csv")).is_err());
@@ -41,7 +41,7 @@ fn a_file_is_never_replaced_without_leave() {
 fn stopping_leaves_nothing_behind() {
     let d = tempfile::tempdir().unwrap();
     let src = read(&put(d.path(), "a.csv", WAVE.as_bytes()));
-    for f in Format::ALL.iter().filter(|f| f.writes()) {
+    for f in Format::ALL.iter().filter(|f| Format::Spss.goes_to(**f)) {
         let t = Target::new(*f);
         t.write.ctl.cancel();
         let e = transfer(&src, &Selection::default(), &t, &d.path().join(format!("new.{}", f.ext()))).unwrap_err();
@@ -83,7 +83,7 @@ fn a_saved_transfer_gives_the_same_file() {
     };
     let s = saved::Saved::load(&saved).unwrap();
     let done = run(&s);
-    assert_eq!((done.cases, done.variables), (3, 3));
+    assert_eq!(done.size, "3 cases and 3 variables");
     let first = std::fs::read(&done.path).unwrap();
     // Stored and read again, with paths from its own folder.
     let again = d.path().join("again.prismtransfer");
@@ -116,7 +116,7 @@ fn a_folder_goes_on_past_a_damaged_file() {
     put(d.path(), "w05.sav", b"$FL2 not really");
     put(d.path(), "w03-labels.csv", b"variable,kind,value,label\r\nage,variable label,,Age in years\r\n");
     put(d.path(), "notes.md", b"not data");
-    let list = folder::files(d.path()).unwrap();
+    let list = folder::files(d.path(), Format::Stata).unwrap();
     assert_eq!(list.len(), 20);
     let out = d.path().join("out");
     let items = folder::convert(&list, &out, &ReadOptions::default(), &Selection::default(), &Target::new(Format::Stata), |_, _, _| ()).unwrap();
@@ -131,7 +131,7 @@ fn a_folder_goes_on_past_a_damaged_file() {
 fn files_are_known_by_what_is_in_them() {
     let d = tempfile::tempdir().unwrap();
     let src = read(&put(d.path(), "a.csv", WAVE.as_bytes()));
-    for f in Format::ALL.iter().filter(|f| f.writes()) {
+    for f in Format::ALL.iter().filter(|f| Format::Spss.goes_to(**f)) {
         let p = d.path().join(format!("new.{}", f.ext()));
         transfer(&src, &Selection::default(), &Target::new(*f), &p).unwrap();
         let wrong = d.path().join("name.dat");

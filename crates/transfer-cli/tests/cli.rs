@@ -27,4 +27,14 @@ fn every_command_and_its_exit_code() {
     assert_eq!(run(p, &["convert", "none.sav", "x.dta"]).0, 3);
     assert_eq!(run(p, &["convert"]).0, 3);
     assert_eq!(run(p, &["formats"]).0, 0);
+    std::fs::write(p.join("t1.txt"), "Ann: One.\nBo: Two.\nAnn: Three.\n").unwrap();
+    std::fs::write(p.join("t2.txt"), "Ann: One.\nBo: Two.\nAnn: Three.\n").unwrap();
+    let (code, said) = run(p, &["convert", "t1.txt", "t2.txt", "t.qdpx", "--save", "t.prismtransfer"]);
+    assert!(code == 0 && said.contains("2 documents, 0 codes and 0 codings transferred"), "{said}");
+    let first = std::fs::read(p.join("t.qdpx")).unwrap();
+    assert_eq!(run(p, &["run", "t.prismtransfer", "--overwrite"]).0, 0);
+    assert_eq!(std::fs::read(p.join("t.qdpx")).unwrap(), first);
+    std::fs::write(p.join("codes.csv"), "Thing,Under\nCost,Barriers\nSafety,Barriers\n").unwrap();
+    let (code, said) = run(p, &["convert", "codes.csv", "codes.qdc", "--columns", "code=Thing,parent=Under"]);
+    assert!(code == 1 && said.contains("3 codes transferred"), "{said}");
 }

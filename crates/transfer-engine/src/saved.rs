@@ -17,14 +17,39 @@ pub struct Saved {
     pub variables: Variables,
     #[serde(default, skip_serializing_if = "Cases::is_empty")]
     pub cases: Cases,
+    /// Which columns of a table hold a codebook.
+    #[serde(default, skip_serializing_if = "Book::is_empty")]
+    pub codebook: Book,
     #[serde(default)]
     pub choices: Choices,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+pub struct Book {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub definition: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+}
+
+impl Book {
+    fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct Input {
     pub file: String,
+    /// More transcripts for the same project.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub more: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -51,6 +76,9 @@ pub struct Out {
     pub xpt_version: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub labels_file: Option<bool>,
+    /// Take in the files a project points to outside its package.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub outside_files: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -139,7 +167,7 @@ impl Saved {
             return Err(Error::settings("This saved transfer does not name both a file to read and a file to write."));
         }
         let dir = std::path::absolute(path).ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
-        for f in [&mut t.input.file, &mut t.output.file] {
+        for f in [&mut t.input.file, &mut t.output.file].into_iter().chain(&mut t.input.more) {
             *f = dir.join(&*f).to_string_lossy().into_owned();
         }
         Ok(t)
@@ -149,7 +177,7 @@ impl Saved {
     pub fn store(&self, path: &Path) -> Result<()> {
         let mut t = self.clone();
         let dir = std::path::absolute(path).ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
-        for f in [&mut t.input.file, &mut t.output.file] {
+        for f in [&mut t.input.file, &mut t.output.file].into_iter().chain(&mut t.input.more) {
             *f = relative(Path::new(&*f), &dir);
         }
         let body = toml::to_string_pretty(&t).map_err(|_| Error::settings("These settings cannot be saved."))?;
@@ -159,6 +187,10 @@ impl Saved {
     pub fn read_options(&self) -> Result<ReadOptions> {
         let i = &self.input;
         Ok(ReadOptions { sheet: i.sheet.clone(), encoding: i.encoding.clone(), header_rows: i.header_rows, delimiter: i.delimiter.as_deref().map(delimiter).transpose()?, no_catalog: i.catalog == Some(false), ..Default::default() })
+    }
+
+    pub fn inputs(&self) -> Vec<PathBuf> {
+        std::iter::once(&self.input.file).chain(&self.input.more).map(PathBuf::from).collect()
     }
 
     pub fn input_format(&self) -> Result<Option<Format>> {
@@ -186,6 +218,9 @@ impl Saved {
         if let Some(v) = o.xpt_version {
             t.write.xpt_version = if v == 5 || v == 8 { v } else { return Err(Error::settings("SAS transport files are version 5 or 8.")) };
         }
+        let c = self.codebook.clone();
+        t.columns = crate::Columns { code: c.code, parent: c.parent, definition: c.definition, color: c.color };
+        t.outside = o.outside_files.unwrap_or(false);
         t.write.labels_file = o.labels_file.unwrap_or(true);
         Ok(t)
     }

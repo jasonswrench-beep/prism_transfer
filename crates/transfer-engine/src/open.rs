@@ -4,12 +4,18 @@ use crate::{detect::detect, guarded, Format};
 use std::path::{Path, PathBuf};
 use transfer_formats::*;
 use transfer_model::*;
+use transfer_qda::{codebook::Columns, transcript, Codebook, Project};
 
 #[derive(Debug, Clone)]
 pub struct Opened {
     pub path: PathBuf,
     pub format: Format,
+    /// The cases and variables: the file's own, or one row per case of a project, or one row per code of a codebook.
     pub data: Dataset,
+    pub project: Option<Project>,
+    pub codebook: Option<Codebook>,
+    /// The other transcripts of a project made from several.
+    pub others: Vec<PathBuf>,
     /// The sheets of a workbook or the datasets of a transport file, when there are several.
     pub sheets: Vec<String>,
     pub sheet: Option<String>,
@@ -17,6 +23,86 @@ pub struct Opened {
     pub companions: Vec<PathBuf>,
     /// When the file was last changed, in seconds since 1970.
     pub stamp: f64,
+}
+
+impl Opened {
+    pub fn of(path: &Path, format: Format, data: Dataset) -> Self {
+        Opened { path: path.into(), format, data, project: None, codebook: None, others: Vec::new(), sheets: Vec::new(), sheet: None, companions: Vec::new(), stamp: 0.0 }
+    }
+
+    /// The formats this file can become.
+    pub fn targets(&self) -> Vec<Format> {
+        let book = || matches!(self.format, Format::Excel | Format::Csv) && Columns::guess(&self.data).code.is_some();
+        Format::ALL.iter().copied().filter(|t| self.format.goes_to(*t) && (*t != Format::Qdc || self.codebook.is_some() || book())).collect()
+    }
+
+    /// What the file holds: "412 cases and 86 variables", or "3 documents, 12 codes and 40 codings".
+    pub fn size(&self) -> String {
+        match (&self.project, &self.codebook) {
+            (Some(p), _) => p.size(),
+            (_, Some(c)) => c.size(),
+            _ => table_size(&self.data),
+        }
+    }
+
+    /// Every file the new one is made from.
+    pub fn sources(&self) -> impl Iterator<Item = &PathBuf> {
+        std::iter::once(&self.path).chain(&self.others).chain(&self.companions)
+    }
+}
+
+pub fn table_size(d: &Dataset) -> String {
+    use transfer_model::finding::plural;
+    format!("{} and {}", plural(d.n_rows as u64, "case", "cases"), plural(d.columns.len() as u64, "variable", "variables"))
+}
+
+fn stamp(path: &Path) -> f64 {
+    std::fs::metadata(path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0.0, |d| d.as_secs() as f64)
+}
+
+fn talk(path: &Path, b: &[u8], o: &ReadOptions) -> Result<transcript::Transcript> {
+    use transcript::Kind;
+    let head = String::from_utf8_lossy(&b[..b.len().min(2000)]).into_owned();
+    let kind = if b.starts_with(b"PK") {
+        Kind::Word
+    } else if head.trim_start_matches('\u{feff}').starts_with("WEBVTT") || head.lines().filter(|l| !l.trim().is_empty()).take(3).any(|l| l.contains("-->")) {
+        Kind::Captions
+    } else {
+        Kind::Text
+    };
+    transcript::read(b, kind, &stem(path), o.encoding.as_deref())
+}
+
+const DAMAGED: &str = "This file is damaged in a way this program cannot read past. Ask for a new copy, or save it again in the program that made it.";
+
+/// Opens one file, or several transcripts as one project.
+pub fn open_all(paths: &[PathBuf], forced: Option<Format>, o: &ReadOptions) -> Result<Opened> {
+    let [first, rest @ ..] = paths else { return Err(Error::settings("Choose a file first.")) };
+    if rest.is_empty() {
+        return open(first, forced, o);
+    }
+    let mut list = Vec::new();
+    for p in paths {
+        o.ctl.check()?;
+        let b = load(p)?;
+        let f = match forced {
+            Some(f) => f,
+            // Among transcripts, a text file is one too.
+            None => match detect(&b, &file_name(p))? {
+                Format::Csv if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("txt")) => Format::Transcript,
+                f => f,
+            },
+        };
+        if f != Format::Transcript {
+            return Err(Error::unsupported(format!("Several files can be opened together only when all are transcripts, and {} is not. To convert many files the same way, use Folder under More options.", file_name(p))));
+        }
+        list.push(guarded(DAMAGED, || talk(p, &b, o)).map_err(|e| Error::new(e.kind, format!("{}: {}", file_name(p), e.message)))?);
+    }
+    let mut out = Opened::of(first, Format::Transcript, Dataset::default());
+    out.project = Some(transcript::project(&list, &format!("{} and {} more", stem(first), rest.len())));
+    out.others = rest.to_vec();
+    out.stamp = stamp(first);
+    Ok(out)
 }
 
 pub fn load(path: &Path) -> Result<Vec<u8>> {
@@ -61,10 +147,9 @@ pub fn open(path: &Path, forced: Option<Format>, o: &ReadOptions) -> Result<Open
         Some(f) => f,
         None => detect(&b, &file_name(path))?,
     };
-    let stamp = std::fs::metadata(path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0.0, |d| d.as_secs() as f64);
-    let mut out = Opened { path: path.into(), format, data: Dataset::default(), sheets: Vec::new(), sheet: None, companions: Vec::new(), stamp };
-    let damaged = "This file is damaged in a way this program cannot read past. Ask for a new copy, or save it again in the program that made it.";
-    guarded(damaged, || {
+    let mut out = Opened::of(path, format, Dataset::default());
+    out.stamp = stamp(path);
+    guarded(DAMAGED, || {
         out.sheets = match format {
             Format::Excel => excel::sheets(&b)?.into_iter().filter(|s| s != "Labels").collect(),
             Format::Sas => sas::members_of(&b)?,
@@ -89,6 +174,24 @@ pub fn open(path: &Path, forced: Option<Format>, o: &ReadOptions) -> Result<Open
                 let ds = csv::read_with(&b, o, labels.as_ref().map(|l| l.0.as_slice()))?;
                 out.companions.extend(labels.map(|l| l.1));
                 ds
+            }
+            Format::Qdpx => {
+                let mut p = Project::read(&b)?;
+                p.folder = std::path::absolute(path).ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
+                // A project with no cases and no documents has no rows, and can still be copied.
+                let d = transfer_qda::cases::table(&p, &stem(path)).unwrap_or_default();
+                out.project = Some(p);
+                d
+            }
+            Format::Qdc => {
+                let c = Codebook::read(&b)?;
+                let d = c.table(&stem(path));
+                out.codebook = Some(c);
+                d
+            }
+            Format::Transcript => {
+                out.project = Some(transcript::project(&[talk(path, &b, o)?], &stem(path)));
+                Dataset::default()
             }
         };
         Ok(())

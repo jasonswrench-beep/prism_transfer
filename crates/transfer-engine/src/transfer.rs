@@ -1,32 +1,37 @@
 //! The check and the transfer. Both run the same preparation, so what the window says before is what it says after.
 
-use crate::open::{file_name, stem, Opened};
+use crate::open::{file_name, stem, table_size, Opened};
 use crate::{guarded, Format, Selection};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use transfer_formats::*;
 use transfer_model::compare::{diff, Exact};
-use transfer_model::finding::{plural, summary};
+use transfer_model::finding::summary;
 use transfer_model::prep::{Prep, Question};
 use transfer_model::*;
+use transfer_qda::{codebook::Columns, Codebook, Project};
 
 #[derive(Debug, Clone)]
 pub struct Target {
     pub format: Format,
     pub write: WriteOptions,
     pub overwrite: bool,
+    /// Which columns of a table hold a codebook, where their names do not say.
+    pub columns: Columns,
+    /// Take in the files a project points to outside its package.
+    pub outside: bool,
 }
 
 impl Target {
     pub fn new(format: Format) -> Self {
-        Target { format, write: WriteOptions::default(), overwrite: false }
+        Target { format, write: WriteOptions::default(), overwrite: false, columns: Columns::default(), outside: false }
     }
 }
 
 #[derive(Debug, Clone)]
 pub struct Checked {
-    pub cases: usize,
-    pub variables: usize,
+    /// "412 cases and 86 variables", or what a project or codebook holds.
+    pub size: String,
     pub findings: Vec<Finding>,
     /// What the person has to decide first.
     pub questions: Vec<Question>,
@@ -37,14 +42,13 @@ pub struct Done {
     pub path: PathBuf,
     /// Files written beside the new one.
     pub beside: Vec<PathBuf>,
-    pub cases: usize,
-    pub variables: usize,
+    pub size: String,
     pub findings: Vec<Finding>,
 }
 
 /// "412 cases and 86 variables transferred. 3 names changed. Nothing lost."
-pub fn sentence(cases: usize, variables: usize, findings: &[Finding], done: bool) -> String {
-    format!("{} and {} {}. {}", plural(cases as u64, "case", "cases"), plural(variables as u64, "variable", "variables"), if done { "transferred" } else { "to transfer" }, summary(findings))
+pub fn sentence(size: &str, findings: &[Finding], done: bool) -> String {
+    format!("{size} {}. {}", if done { "transferred" } else { "to transfer" }, summary(findings))
 }
 
 /// 0 nothing lost or changed, 1 something changed, 2 something lost.
@@ -54,6 +58,54 @@ pub fn exit_code(findings: &[Finding]) -> i32 {
         Some(Kind::Changed) => 1,
         _ => 0,
     }
+}
+
+/// What is about to be written.
+enum Made {
+    Table(Dataset),
+    Project(Project),
+    Book(Codebook),
+}
+
+impl Made {
+    fn size(&self) -> String {
+        match self {
+            Made::Table(d) => table_size(d),
+            Made::Project(p) => p.size(),
+            Made::Book(c) => c.size(),
+        }
+    }
+}
+
+/// The project or codebook for a qualitative target; `None` when the target is a table.
+fn qualitative(src: &Opened, sel: &Selection, t: &Target) -> Result<Option<(Made, Vec<Finding>)>> {
+    if !matches!(t.format, Format::Qdpx | Format::Qdc) {
+        return Ok(None);
+    }
+    let whole = |what: &str| if *sel == Selection::default() { Ok(()) } else { Err(Error::settings(format!("Variables and cases can be chosen only for a table, and this transfer copies a whole {what}."))) };
+    Ok(Some(match (t.format, &src.project, &src.codebook) {
+        (Format::Qdpx, Some(p), _) => {
+            whole("project")?;
+            let (p, f) = p.prepare(t.outside);
+            (Made::Project(p), f)
+        }
+        (Format::Qdc, _, Some(c)) => {
+            whole("codebook")?;
+            let (c, f) = c.prepare()?;
+            (Made::Book(c), f)
+        }
+        (_, None, None) => {
+            let ds = sel.apply(&src.data)?;
+            let (c, f) = Codebook::from_table(&ds, &t.columns.or_guess(&ds))?.prepare()?;
+            (Made::Book(c), ds.notes.into_iter().chain(f).collect())
+        }
+        _ => return Err(refused(src, t)),
+    }))
+}
+
+fn refused(src: &Opened, t: &Target) -> Error {
+    let can: Vec<&str> = src.targets().iter().map(|f| f.name()).collect();
+    Error::unsupported(format!("{} cannot become {}. It can become {}.", src.format.noun(), t.format.name(), can.join(", ")))
 }
 
 fn prepare(ds: &Dataset, t: &Target) -> Result<Prep> {
@@ -70,7 +122,7 @@ fn prepare(ds: &Dataset, t: &Target) -> Result<Prep> {
         Format::Pstat => pstat::prepare(ds, o),
         Format::Excel => excel::prepare(ds, o),
         Format::Csv => csv::prepare(ds, o),
-        Format::Sas7bdat | Format::Jasp => return Err(Error::unsupported(format!("Prism Transfer reads {} files and does not write them. Choose another format.", t.format.name()))),
+        Format::Sas7bdat | Format::Jasp | Format::Transcript | Format::Qdpx | Format::Qdc => return Err(Error::unsupported(format!("Prism Transfer reads {} files and does not write them. Choose another format.", t.format.name()))),
     };
     match t.format {
         Format::Stata => wide(&p, 120_000)?,
@@ -88,10 +140,18 @@ fn prepare(ds: &Dataset, t: &Target) -> Result<Prep> {
 
 const WRITER: &str = "The new file could not be made, because of a fault in Prism Transfer. Nothing was written and your file is unchanged.";
 
+fn fits(src: &Opened, t: &Target) -> Result<()> {
+    if t.format.writes() && !src.format.goes_to(t.format) { Err(refused(src, t)) } else { Ok(()) }
+}
+
 pub fn check(src: &Opened, sel: &Selection, t: &Target) -> Result<Checked> {
     guarded(WRITER, || {
+        fits(src, t)?;
+        if let Some((m, findings)) = qualitative(src, sel, t)? {
+            return Ok(Checked { size: m.size(), findings, questions: Vec::new() });
+        }
         let p = prepare(&sel.apply(&src.data)?, t)?;
-        Ok(Checked { cases: p.ds.n_rows, variables: p.ds.columns.len(), findings: p.findings, questions: p.questions })
+        Ok(Checked { size: table_size(&p.ds), findings: p.findings, questions: p.questions })
     })
 }
 
@@ -124,21 +184,30 @@ pub fn transfer(src: &Opened, sel: &Selection, t: &Target, out: &Path) -> Result
     if out.file_name().is_none() || out.is_dir() {
         return Err(Error::settings("Give the new file a name."));
     }
-    if std::iter::once(&src.path).chain(&src.companions).any(|p| same_file(p, out)) {
+    if src.sources().any(|p| same_file(p, out)) {
         return Err(Error::settings("The new file cannot take the place of the file it is made from. Choose another name or folder."));
     }
     let mut t = t.clone();
     t.write.stem = stem(out);
     t.write.stamp = src.stamp;
     let busy = in_the_way(out, &t);
-    if let Some(p) = busy.iter().find(|p| std::iter::once(&src.path).chain(&src.companions).any(|s| same_file(s, p))) {
+    if let Some(p) = busy.iter().find(|p| src.sources().any(|s| same_file(s, p))) {
         return Err(Error::settings(format!("The labels file {} belongs to the file you opened. Choose another name or folder for the new file.", file_name(p))));
     }
     if !busy.is_empty() && !t.overwrite {
         return Err(Error::settings(format!("{} already there. Choose another name, or agree to replace it.", if busy.len() == 1 { format!("{} is", file_name(&busy[0])) } else { format!("{} and {} are", file_name(&busy[0]), file_name(&busy[1])) })));
     }
     let o = &t.write;
-    let (ds, findings, output) = guarded(WRITER, || {
+    let (made, findings, output) = guarded(WRITER, || {
+        fits(src, &t)?;
+        if let Some((m, f)) = qualitative(src, sel, &t)? {
+            let main = match &m {
+                Made::Project(p) => p.write()?,
+                Made::Book(c) => c.write(),
+                Made::Table(_) => unreachable!("a table is not made there"),
+            };
+            return Ok((m, f, Output { main, beside: Vec::new() }));
+        }
         let chosen = sel.apply(&src.data)?;
         let (ds, findings) = prepare(&chosen, &t)?.ready()?;
         let main = match t.format {
@@ -149,15 +218,15 @@ pub fn transfer(src: &Opened, sel: &Selection, t: &Target, out: &Path) -> Result
             Format::Excel => excel::write(&ds, o)?,
             Format::Sas => {
                 let w = sas::write_xpt(&ds, o)?;
-                return Ok((ds, findings, w));
+                return Ok((Made::Table(ds), findings, w));
             }
             Format::Csv => {
                 let w = csv::write(&ds, o)?;
-                return Ok((ds, findings, w));
+                return Ok((Made::Table(ds), findings, w));
             }
-            Format::Sas7bdat | Format::Jasp => unreachable!("refused by prepare"),
+            Format::Sas7bdat | Format::Jasp | Format::Transcript | Format::Qdpx | Format::Qdc => unreachable!("refused by prepare"),
         };
-        Ok((ds, findings, Output { main, beside: Vec::new() }))
+        Ok((Made::Table(ds), findings, Output { main, beside: Vec::new() }))
     })?;
     o.ctl.check()?;
     // Each file is written under a passing name in the same folder. Only when all are sound do they take their names.
@@ -172,7 +241,7 @@ pub fn transfer(src: &Opened, sel: &Selection, t: &Target, out: &Path) -> Result
     for (name, bytes) in &output.beside {
         others.push((temp(bytes)?, dir.join(name)));
     }
-    let wrong = read_back(&ds, main.path(), &t)?;
+    let wrong = read_back(&made, main.path(), &t)?;
     if !wrong.is_empty() {
         return Err(Error::new(ErrorKind::Io, format!("The transfer failed and no file was kept. The new file was read back and did not match: {}. Your file is unchanged. Please report this.", wrong.join("; "))));
     }
@@ -211,16 +280,21 @@ pub fn transfer(src: &Opened, sel: &Selection, t: &Target, out: &Path) -> Result
     for p in busy.iter().filter(|p| *p != out && !beside.contains(p)) {
         drop(std::fs::remove_file(p));
     }
-    Ok(Done { path: out.into(), beside, cases: ds.n_rows, variables: ds.columns.len(), findings })
+    Ok(Done { path: out.into(), beside, size: made.size(), findings })
 }
 
 /// Reads the new file from the disk and compares it with what was meant.
-fn read_back(ds: &Dataset, path: &Path, t: &Target) -> Result<Vec<String>> {
+fn read_back(made: &Made, path: &Path, t: &Target) -> Result<Vec<String>> {
     let b = std::fs::read(path).map_err(|e| Error::io("The new file could not be read back", e))?;
     let r = ReadOptions { raw: true, ctl: t.write.ctl.clone(), ..Default::default() };
     let all = Exact { dictionary: true, levels: true };
     let values = Exact { dictionary: false, levels: false };
     guarded("The new file could not be read back, so it was not kept. Your file is unchanged. Please report this.", || {
+        let ds = match made {
+            Made::Table(ds) => ds,
+            Made::Project(p) => return p.verify(&b),
+            Made::Book(c) => return c.verify(&b),
+        };
         Ok(match t.format {
             Format::Spss => diff(ds, &spss::read(&b, &r)?, all),
             Format::Stata => diff(ds, &stata::read(&b, &r)?, all),
@@ -229,15 +303,18 @@ fn read_back(ds: &Dataset, path: &Path, t: &Target) -> Result<Vec<String>> {
             Format::Excel => diff(ds, &excel::read(&b, &r)?, all),
             Format::Sas => diff(ds, &sas::read_xpt(&b, &r)?, values),
             Format::Csv => csv::verify(ds, &b, &t.write)?,
-            Format::Sas7bdat | Format::Jasp => Vec::new(),
+            Format::Sas7bdat | Format::Jasp | Format::Transcript | Format::Qdpx | Format::Qdc => Vec::new(),
         })
     })
 }
 
 /// The details as a text file: names, labels and counts, never data values.
-pub fn report(src: &Opened, t: &Target, cases: usize, variables: usize, findings: &[Finding], done: Option<&Done>) -> String {
+pub fn report(src: &Opened, t: &Target, size: &str, findings: &[Finding], done: Option<&Done>) -> String {
     let mut s = String::from("Prism Transfer\r\n\r\n");
     s.push_str(&format!("From: {} ({})\r\n", file_name(&src.path), src.format.noun()));
+    for p in &src.others {
+        s.push_str(&format!("And: {}\r\n", file_name(p)));
+    }
     match done {
         Some(d) => s.push_str(&format!("To: {} ({})\r\n", file_name(&d.path), t.format.name())),
         None => s.push_str(&format!("To: {}. This is the check; nothing has been written.\r\n", t.format.name())),
@@ -245,7 +322,7 @@ pub fn report(src: &Opened, t: &Target, cases: usize, variables: usize, findings
     for p in done.iter().flat_map(|d| &d.beside) {
         s.push_str(&format!("Beside it: {}\r\n", file_name(p)));
     }
-    s.push_str(&format!("\r\n{}\r\n", sentence(cases, variables, findings, done.is_some())));
+    s.push_str(&format!("\r\n{}\r\n", sentence(size, findings, done.is_some())));
     s.push_str(&list(findings).replace('\n', "\r\n"));
     s
 }

@@ -2,7 +2,7 @@
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::path::{Path, PathBuf};
-use transfer_engine::{folder, open::{self, open}, saved, select::Sample, transfer, Format, Selection, Target};
+use transfer_engine::{folder, open::{self, open, open_all}, saved, select::Sample, transfer, Format, Selection, Target};
 use transfer_model::*;
 
 #[derive(Parser)]
@@ -14,10 +14,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum What {
-    /// Convert one file
+    /// Convert one file, or several transcripts into one project
     Convert {
-        input: PathBuf,
-        output: PathBuf,
+        /// The file to read (or several transcripts), then the file to write
+        #[arg(num_args = 2.., required = true, value_names = ["INPUT", "OUTPUT"])]
+        files: Vec<PathBuf>,
         /// The new format, when the file ending does not say it
         #[arg(long)]
         to: Option<String>,
@@ -113,6 +114,12 @@ struct Opts {
     /// Do not write labels in a second file or sheet
     #[arg(long)]
     no_labels_file: bool,
+    /// Take in the files a QDA project points to outside its package
+    #[arg(long)]
+    outside_files: bool,
+    /// The columns of a codebook in a table, as code=Name,parent=Group,definition=Notes,color=Shade
+    #[arg(long, value_delimiter = ',')]
+    columns: Vec<String>,
     #[arg(long, value_enum, default_value = "recode")]
     text_value_labels: TextArg,
     #[arg(long, value_enum, default_value = "shorten")]
@@ -145,16 +152,30 @@ enum MissArg {
 }
 
 impl Opts {
-    fn saved(&self, input: &Path, output: &Path, to: Format) -> Result<saved::Saved> {
+    fn saved(&self, inputs: &[PathBuf], output: &Path, to: Format) -> Result<saved::Saved> {
         let mut rename = std::collections::BTreeMap::new();
         for r in &self.rename {
             let (a, b) = r.split_once('=').ok_or_else(|| Error::settings(format!("\"{r}\" is not a new name. Write old=new.")))?;
             rename.insert(a.trim().into(), b.trim().into());
         }
+        let mut book = saved::Book::default();
+        for c in &self.columns {
+            let (what, name) = c.split_once('=').ok_or_else(|| Error::settings(format!("\"{c}\" does not name a column. Write code=Name.")))?;
+            let place = match what.trim() {
+                "code" => &mut book.code,
+                "parent" => &mut book.parent,
+                "definition" => &mut book.definition,
+                "color" | "colour" => &mut book.color,
+                _ => return Err(Error::settings(format!("\"{what}\" is not a part of a codebook. The parts are code, parent, definition and color."))),
+            };
+            *place = Some(name.trim().into());
+        }
+        let text = |p: &PathBuf| p.to_string_lossy().into_owned();
         Ok(saved::Saved {
             version: 1,
             input: saved::Input {
-                file: input.to_string_lossy().into(),
+                file: inputs.first().map(text).unwrap_or_default(),
+                more: inputs.iter().skip(1).map(text).collect(),
                 format: self.from.clone(),
                 sheet: self.sheet.clone(),
                 encoding: self.encoding.clone(),
@@ -168,7 +189,9 @@ impl Opts {
                 delimiter: self.delimiter.clone(),
                 xpt_version: self.xpt_version,
                 labels_file: self.no_labels_file.then_some(false),
+                outside_files: self.outside_files.then_some(true),
             },
+            codebook: book,
             variables: saved::Variables { keep: self.keep.clone(), drop: self.drop.clone(), rename },
             cases: saved::Cases { filter: self.filter.clone(), sample: self.sample.as_deref().map(Sample::parse), seed: self.seed },
             choices: Choices {
@@ -186,29 +209,30 @@ fn keep_report(path: Option<&PathBuf>, text: &str) -> Result<()> {
 }
 
 fn one(s: &saved::Saved, overwrite: bool, report: Option<&PathBuf>) -> Result<i32> {
-    let src = open(Path::new(&s.input.file), s.input_format()?, &s.read_options()?)?;
+    let src = open_all(&s.inputs(), s.input_format()?, &s.read_options()?)?;
     let mut t = s.target()?;
     t.overwrite = overwrite;
     let d = transfer::transfer(&src, &s.selection(), &t, Path::new(&s.output.file))?;
-    println!("{}", transfer::sentence(d.cases, d.variables, &d.findings, true));
+    println!("{}", transfer::sentence(&d.size, &d.findings, true));
     print!("{}", transfer::list(&d.findings));
     println!("\nWritten: {}", d.path.display());
     for p in &d.beside {
         println!("Beside it: {}", p.display());
     }
-    keep_report(report, &transfer::report(&src, &t, d.cases, d.variables, &d.findings, Some(&d)))?;
+    keep_report(report, &transfer::report(&src, &t, &d.size, &d.findings, Some(&d)))?;
     Ok(transfer::exit_code(&d.findings))
 }
 
 fn run(cli: Cli) -> Result<i32> {
     match cli.what {
-        What::Convert { input, output, to, save, o } => {
+        What::Convert { mut files, to, save, o } => {
+            let output = files.pop().unwrap_or_default();
             let ext = output.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
             let to = match to {
                 Some(f) => saved::word(&f)?,
                 None => Format::from_ext(&ext).ok_or_else(|| Error::settings("The ending of the new file does not say its format. Add --to, as in --to stata."))?,
             };
-            let s = o.saved(&input, &output, to)?;
+            let s = o.saved(&files, &output, to)?;
             let code = one(&s, o.overwrite, o.report.as_ref())?;
             if let Some(p) = save {
                 s.store(&p)?;
@@ -218,28 +242,28 @@ fn run(cli: Cli) -> Result<i32> {
         }
         What::Check { input, to, o } => {
             let f = saved::word(&to)?;
-            let s = o.saved(&input, &input.with_extension(f.ext()), f)?;
+            let s = o.saved(std::slice::from_ref(&input), &input.with_extension(f.ext()), f)?;
             let src = open(&input, s.input_format()?, &s.read_options()?)?;
             let t = s.target()?;
             let c = transfer::check(&src, &s.selection(), &t)?;
-            println!("{}", transfer::sentence(c.cases, c.variables, &c.findings, false));
+            println!("{}", transfer::sentence(&c.size, &c.findings, false));
             print!("{}", transfer::list(&c.findings));
             for q in &c.questions {
                 println!("\nDecide first: {}", q.message);
             }
-            keep_report(o.report.as_ref(), &transfer::report(&src, &t, c.cases, c.variables, &c.findings, None))?;
+            keep_report(o.report.as_ref(), &transfer::report(&src, &t, &c.size, &c.findings, None))?;
             Ok(if c.questions.is_empty() { transfer::exit_code(&c.findings) } else { 3 })
         }
         What::Run { file, overwrite, report } => one(&saved::Saved::load(&file)?, overwrite, report.as_ref()),
         What::Folder { input, to, out, o } => {
             let f = saved::word(&to)?;
-            let s = o.saved(&input, &out.join(format!("x.{}", f.ext())), f)?;
+            let s = o.saved(std::slice::from_ref(&input), &out.join(format!("x.{}", f.ext())), f)?;
             let mut t: Target = s.target()?;
             t.overwrite = o.overwrite;
             let sel: Selection = s.selection();
-            let list = folder::files(&input)?;
+            let list = folder::files(&input, f)?;
             if list.is_empty() {
-                return Err(Error::settings("This folder has no files this program can read."));
+                return Err(Error::settings("This folder has no files that can become this format."));
             }
             let items = folder::convert(&list, &out, &s.read_options()?, &sel, &t, |k, n, p| eprintln!("{} of {n}: {}", k + 1, open::file_name(p)))?;
             print!("{}", folder::report(&items).replace("\r\n", "\n").trim_start_matches("Prism Transfer\n\n"));
@@ -248,7 +272,7 @@ fn run(cli: Cli) -> Result<i32> {
         }
         What::Formats => {
             for f in Format::ALL {
-                println!("{:<10} {:<30} {}", f.id(), f.name(), if f.writes() { "read and write" } else { "read only" });
+                println!("{:<11} {:<38} {}", f.id(), f.name(), if f.writes() { "read and write" } else { "read only" });
             }
             Ok(0)
         }

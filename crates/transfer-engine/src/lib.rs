@@ -11,8 +11,9 @@ pub mod select;
 pub mod transfer;
 
 pub use format::Format;
-pub use open::{open, Opened};
+pub use open::{open, open_all, Opened};
 pub use select::Selection;
+pub use transfer_qda::codebook::Columns;
 pub use transfer::{check, transfer, Checked, Done, Target};
 
 /// Runs a reader or writer, turning a panic into a plain message. Readers should never panic; this keeps the window

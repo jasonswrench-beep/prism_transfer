@@ -144,7 +144,7 @@ fn sweep(from: u64, to: u64) {
 
 fn one(seed: u64, f: Format, dir: &Path) -> Option<String> {
     let ds = dataset(seed);
-    let src = Opened { path: dir.join("source.none"), format: Format::Spss, data: ds.clone(), sheets: vec![], sheet: None, companions: vec![], stamp: 1.7e9 };
+    let src = Opened { stamp: 1.7e9, ..Opened::of(&dir.join("source.none"), Format::Spss, ds.clone()) };
     let mut t = Target { overwrite: true, ..Target::new(f) };
     t.write.choices.long_text = LongText::Cut;
     t.write.xpt_version = if seed % 3 == 0 { 5 } else { 8 };

@@ -13,15 +13,17 @@ pub struct Item {
     pub result: Result<Done>,
 }
 
-/// The files of a folder this program can read, by ending, in name order. Files that belong to another (labels files,
+/// The files of a folder that can become the format, by ending, in name order. Files that belong to another (labels files,
 /// catalogs) are left out.
-pub fn files(dir: &Path) -> Result<Vec<PathBuf>> {
+pub fn files(dir: &Path, to: Format) -> Result<Vec<PathBuf>> {
     let io = |e| Error::io(&format!("The folder {} could not be opened", dir.display()), e);
     let mut v: Vec<PathBuf> = std::fs::read_dir(dir).map_err(io)?.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file()).collect();
     v.retain(|p| {
         let name = file_name(p).to_ascii_lowercase();
         let owned = name.strip_suffix("-labels.csv").is_some_and(|s| v_has(dir, s));
-        p.extension().is_some_and(|e| Format::from_ext(&e.to_string_lossy()).is_some()) && !name.starts_with("~$") && !name.starts_with('.') && !owned
+        // A .txt file may be a table or a transcript, and says which when it is opened.
+        let fits = p.extension().is_some_and(|e| Format::from_ext(&e.to_string_lossy()).is_some_and(|f| f.goes_to(to)) || (to == Format::Qdpx && e.eq_ignore_ascii_case("txt")));
+        fits && !name.starts_with("~$") && !name.starts_with('.') && !owned
     });
     v.sort_by_key(|p| file_name(p).to_lowercase());
     Ok(v)
@@ -68,7 +70,7 @@ pub fn report(items: &[Item]) -> String {
     let mut s = format!("Prism Transfer\n\n{}\n", sentence(items));
     for i in items {
         match &i.result {
-            Ok(d) => s.push_str(&format!("\n{} to {}\n  {}\n{}", file_name(&i.path), file_name(&d.path), crate::transfer::sentence(d.cases, d.variables, &d.findings, true), crate::transfer::list(&d.findings).trim_start_matches('\n'))),
+            Ok(d) => s.push_str(&format!("\n{} to {}\n  {}\n{}", file_name(&i.path), file_name(&d.path), crate::transfer::sentence(&d.size, &d.findings, true), crate::transfer::list(&d.findings).trim_start_matches('\n'))),
             Err(e) => s.push_str(&format!("\n{}\n  Not converted. {e}\n", file_name(&i.path))),
         }
     }

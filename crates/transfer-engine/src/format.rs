@@ -16,6 +16,12 @@ pub enum Format {
     Jasp,
     Excel,
     Csv,
+    /// A REFI-QDA project.
+    Qdpx,
+    /// A REFI-QDA codebook.
+    Qdc,
+    /// Word, text and caption files with what people said, read only.
+    Transcript,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -29,7 +35,7 @@ pub enum Group {
 use Format::*;
 
 impl Format {
-    pub const ALL: &'static [Format] = &[Spss, Stata, Sas, R, Pstat, Excel, Csv, Sas7bdat, Jasp];
+    pub const ALL: &'static [Format] = &[Spss, Stata, Sas, R, Pstat, Excel, Csv, Qdpx, Qdc, Sas7bdat, Jasp, Transcript];
 
     /// The name used on the command line and in saved transfers.
     pub fn id(self) -> &'static str {
@@ -43,6 +49,9 @@ impl Format {
             Jasp => "jasp",
             Excel => "excel",
             Csv => "csv",
+            Qdpx => "qdpx",
+            Qdc => "qdc",
+            Transcript => "transcript",
         }
     }
 
@@ -57,6 +66,9 @@ impl Format {
             Jasp => "JASP (.jasp)",
             Excel => "Excel (.xlsx)",
             Csv => "CSV or delimited text (.csv)",
+            Qdpx => "QDA project (.qdpx)",
+            Qdc => "QDA codebook (.qdc)",
+            Transcript => "Transcript (.docx, .txt, .vtt, .srt)",
         }
     }
 
@@ -72,6 +84,9 @@ impl Format {
             Jasp => "JASP data",
             Excel => "Workbook",
             Csv => "Delimited text",
+            Qdpx => "QDA project",
+            Qdc => "QDA codebook",
+            Transcript => "Transcript",
         }
     }
 
@@ -86,6 +101,9 @@ impl Format {
             Jasp => "jasp",
             Excel => "xlsx",
             Csv => "csv",
+            Qdpx => "qdpx",
+            Qdc => "qdc",
+            Transcript => "docx",
         }
     }
 
@@ -101,18 +119,34 @@ impl Format {
             Jasp => &["jasp"],
             Excel => &["xlsx", "xlsm", "xls", "xlsb", "ods"],
             Csv => &["csv", "tsv", "tab", "txt"],
+            Qdpx => &["qdpx"],
+            Qdc => &["qdc"],
+            Transcript => &["docx", "vtt", "srt"],
         }
     }
 
     pub fn group(self) -> Group {
         match self {
             Excel | Csv => Group::Tables,
+            Qdpx | Qdc | Transcript => Group::Qualitative,
             _ => Group::Statistics,
         }
     }
 
     pub fn writes(self) -> bool {
-        !matches!(self, Sas7bdat | Jasp)
+        !matches!(self, Sas7bdat | Jasp | Transcript)
+    }
+
+    /// Whether a file of this format can become one of the other. A table becomes a codebook only when it holds one.
+    pub fn goes_to(self, to: Format) -> bool {
+        to.writes()
+            && match self {
+                Transcript => to == Qdpx,
+                Qdpx => to != Qdc,
+                Qdc => matches!(to, Qdc | Excel | Csv),
+                Excel | Csv => to != Qdpx,
+                _ => to.group() != Group::Qualitative,
+            }
     }
 
     pub fn from_ext(ext: &str) -> Option<Format> {
@@ -128,6 +162,8 @@ impl Format {
             "tsv" | "text" => Some(Csv),
             "workbook" => Some(Excel),
             "prism statistics" => Some(Pstat),
+            "refi-qda" => Some(Qdpx),
+            "codebook" => Some(Qdc),
             _ => None,
         })
     }
