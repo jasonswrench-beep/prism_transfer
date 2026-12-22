@@ -65,4 +65,6 @@ fn projects_and_folders() {
     let r = s.call("folder", json!({ "path": d.path(), "saved": saved(Path::new(""), "spss", Path::new(f["out"].as_str().unwrap())) })).unwrap();
     assert_eq!(r["sentence"], "2 files converted. 1 file could not be converted. Nothing lost.");
     assert_eq!((&r["items"][0]["to"], r["items"][2]["error"].is_string(), &r["stopped"]), (&json!("a.sav"), true, &json!(false)));
+    s.call("folder", json!({ "path": d.path(), "saved": saved(Path::new(""), "stata", Path::new("")) })).unwrap();
+    assert!(d.path().join("a.dta").is_file());
 }

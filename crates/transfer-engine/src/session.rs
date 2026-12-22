@@ -198,7 +198,8 @@ impl Session {
         t.overwrite = overwrite;
         t.write.ctl = ctl.clone();
         let read = ReadOptions { ctl: ctl.clone(), ..s.read_options()? };
-        let out = Path::new(&s.output.file);
+        // Without a folder for the new files they go beside the old ones, never wherever the program was started.
+        let out = Path::new(if s.output.file.is_empty() { dir } else { &s.output.file });
         let items = folder::convert(&files, out, &read, &Selection::default(), &t, |k, of, p| *held(&self.doing) = format!("{} of {of}: {}", k + 1, file_name(p)))?;
         *held(&self.made) = Some(out.to_path_buf());
         let rows: Vec<Value> = items
