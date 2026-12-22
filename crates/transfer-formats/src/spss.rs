@@ -308,10 +308,10 @@ pub fn read(b: &[u8], opts: &ReadOptions) -> Result<Dataset> {
                         bytes.clear();
                         for si in 0..nseg {
                             let sv = &vars[rec + si];
-                            let want = if nseg == 1 { sv.width } else if si + 1 < nseg { 252 } else { width - 252 * (nseg - 1) };
                             let at = c * case + sv.slot * 8;
-                            bytes.extend_from_slice(&raw[at..at + want.min(sv.width)]);
+                            bytes.extend_from_slice(&raw[at..at + sv.width]);
                         }
+                        bytes.truncate(width);
                         Some(enc.padded(&bytes)).filter(|t| !t.is_empty())
                     })
                     .collect(),
@@ -736,10 +736,10 @@ pub fn write(ds: &Dataset, o: &WriteOptions) -> Result<Vec<u8>> {
                 }
                 ColumnData::Text(v) => {
                     let t = v[r].as_deref().unwrap_or("").as_bytes();
-                    let from = (252 * s.no).min(t.len());
-                    let share = if widths[s.var] > 255 { 252 } else { s.width };
+                    // A piece is 255 bytes, and all of them are text. Only the count of pieces goes by 252.
+                    let from = (255 * s.no).min(t.len());
                     cell.clear();
-                    cell.extend_from_slice(&t[from..t.len().min(from + share)]);
+                    cell.extend_from_slice(&t[from..t.len().min(from + s.width)]);
                     cell.resize(s.width.div_ceil(8) * 8, b' ');
                     for chunk in cell.chunks_exact(8) {
                         if chunk == b"        " { emit(&mut w, 254, &[]) } else { emit(&mut w, 253, chunk) }

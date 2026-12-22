@@ -14,5 +14,5 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo All checks passed. The report is docs\VALIDATION-REPORT.md.
+echo No check failed. Checks this computer could not run are marked skipped in docs\VALIDATION-REPORT.md.
 pause

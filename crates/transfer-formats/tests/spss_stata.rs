@@ -87,3 +87,18 @@ fn damaged_files_are_refused_politely() {
     damage(&sav, |b| drop(spss::read(b, &ReadOptions::default())));
     damage(&dta, |b| drop(stata::read(b, &ReadOptions::default())));
 }
+
+/// PSPP wrote this file, so a mistake shared by the reader and the writer here cannot hide in it.
+#[test]
+fn long_text_from_another_program() {
+    let b = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/fixtures/pspp-long-text.sav")).unwrap();
+    let ds = spss::read(&b, &ReadOptions::default()).unwrap();
+    let count = |n: usize| Some((0..n).map(|i| format!("{i:05}")).collect::<String>());
+    let want = [count(140), count(51), Some("é".repeat(350))];
+    assert_eq!(ds.col("t").unwrap().texts().unwrap(), want);
+    // And what is written here lays the text out the same way: the second piece starts at byte 255.
+    let o = WriteOptions::default();
+    let w = spss::write(&spss::prepare(&ds, &o).ready().unwrap().0, &o).unwrap();
+    let holds = |b: &[u8], t: &[u8]| b.windows(t.len()).any(|x| x == t);
+    assert!(holds(&w, b"0004900050 ") && holds(&b, b"0004900050 "));
+}

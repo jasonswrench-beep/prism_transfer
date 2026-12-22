@@ -1,0 +1,45 @@
+# Testing only a person can do
+
+Everything else is in `docs/VALIDATION-REPORT.md`. Use invented files only. The ones named here are in `tests\fixtures`.
+
+## 1. Install and first use
+
+1. Double-click the installer and follow its pages.
+2. Turn off the network, then open **Prism Transfer** from the Start menu.
+3. Drag `example-study.sav` onto the window.
+4. Under **To**, type `stata` and press Enter. Click **Transfer**.
+5. Click **Open folder**. The new file should be there.
+6. Click **Choose file** and pick a file with the Windows file window.
+7. Turn the network on, open **Help**, and click **Check for updates**. Your browser should open the download page.
+
+## 2. Saved transfer
+
+1. Choose `example-study.sav` and a format. Open **More options**, then **Saved transfers**, and save it to the desktop.
+2. Close the program and double-click the saved file. The window should open ready, and wait for you.
+
+## 3. Screen reader and keyboard
+
+1. Start NVDA or Narrator, and put the mouse away.
+2. Do part 1 with the keyboard only. Ctrl+O chooses a file.
+3. Listen for: the name of every control, the number of formats found while you type, the note about what changes, and the result.
+4. Open each section of **More options** and the **Help** window. Esc should close Help and put you back where you were.
+
+## 4. QualCoder
+
+1. In QualCoder 4.0, open a small invented project with a few codes, and export it as a REFI-QDA project.
+2. In Prism Transfer, choose that `.qdpx`, choose **QDA project** under **To**, and click **Transfer**.
+3. In QualCoder, import the new file. Every coding should be on the same words.
+4. Choose two transcripts together in Prism Transfer, make a `.qdpx`, and import that as well.
+
+## 5. SAS value labels
+
+No file for this could be made without SAS.
+
+1. In SAS, make a small invented dataset with a format of your own, and save the `.sas7bdat` and the `.sas7bcat` with the same name in one folder.
+2. Convert the `.sas7bdat` to **Delimited text**. The labels file beside it should hold your labels.
+
+## 6. SPSS, Stata, JASP and Excel
+
+1. Open a file made by Prism Transfer in each program you have.
+2. Look at the labels, the missing codes, the dates and the long text in `essay`.
+3. Choose a `.jasp` file saved by a current JASP, and an old `.xls` file.
