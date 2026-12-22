@@ -8,13 +8,83 @@ use transfer_model::*;
 /// The first row of the labels list. A file or sheet with exactly this row is read back.
 pub const LABEL_HEAD: [&str; 4] = ["variable", "kind", "value", "label"];
 
+/// Whether the values alone would not tell a reader what kind of variable this is: a column with nothing in it, text
+/// that looks like numbers, or times that all fall on midnight.
+fn needs_type(c: &Column) -> bool {
+    match &c.data {
+        ColumnData::Num(v) => match c.var.var_type {
+            VarType::Number => v.iter().any(|x| too_long(&fmt_num(*x))),
+            VarType::DateTime => v.iter().all(|x| x.is_nan() || x % dates::DAY == 0.0),
+            _ => v.iter().all(|x| x.is_nan()),
+        },
+        ColumnData::Text(v) => {
+            let mut real = v.iter().flatten().map(|s| s.trim()).filter(|s| !NOT_THERE.contains(s)).peekable();
+            let any = real.peek().is_some();
+            let all = |f: fn(&str) -> bool| v.iter().flatten().map(|s| s.trim()).filter(|s| !NOT_THERE.contains(s)).all(f);
+            !any || all(|s| number(s).is_some()) || all(|s| dates::parse_date(s).is_some()) || all(|s| dates::parse_datetime(s).is_some()) || all(|s| dates::parse_time(s).is_some())
+        }
+    }
+}
+
+/// The types and the number of cases that a labels list names.
+#[derive(Default)]
+pub struct Told {
+    pub types: HashMap<String, VarType>,
+    pub cases: Option<usize>,
+}
+
+pub fn told(rows: &[Vec<String>]) -> Told {
+    let mut t = Told::default();
+    for r in rows {
+        let [name, kind, value, label] = r.as_slice() else { continue };
+        match kind.as_str() {
+            "type" => {
+                let all = [VarType::Number, VarType::Text, VarType::Date, VarType::DateTime, VarType::Time];
+                t.types.extend(all.into_iter().find(|v| v.word() == label).map(|v| (name.clone(), v)));
+            }
+            "cases" if name.is_empty() => t.cases = value.parse().ok(),
+            _ => {}
+        }
+    }
+    t
+}
+
+/// Converts a column of text to a type that is known.
+pub fn as_type(mut var: Variable, cells: Vec<Option<String>>, t: VarType, notes: &mut Vec<Finding>) -> Column {
+    let f: fn(&str) -> Option<f64> = match t {
+        VarType::Text => {
+            var.var_type = t;
+            return Column::new(var, ColumnData::Text(cells));
+        }
+        VarType::Number => |s| s.parse().ok().filter(|x: &f64| x.is_finite()),
+        VarType::Date => dates::parse_date,
+        VarType::DateTime => dates::parse_datetime,
+        VarType::Time => dates::parse_time,
+    };
+    let x: Vec<Option<f64>> = cells.iter().map(|s| s.as_deref().and_then(|s| f(s.trim()))).collect();
+    if x.iter().zip(&cells).any(|(x, s)| x.is_none() && s.is_some()) {
+        // The data were changed since the list was made.
+        return typed(var, cells, false, notes);
+    }
+    var.var_type = t;
+    Column::new(var, ColumnData::Num(x.into_iter().map(|x| x.unwrap_or(f64::NAN)).collect()))
+}
+
 /// Everything the dictionary holds beyond names, one row for each thing. Numbers are given as numbers.
 pub fn label_rows(ds: &Dataset) -> Vec<(String, &'static str, Option<Scalar>, String)> {
     let mut out = Vec::new();
+    let last = ds.n_rows.wrapping_sub(1);
+    if ds.n_rows > 0 && ds.columns.iter().all(|c| c.cell(last).is_none()) {
+        // Empty cases at the end would not be seen.
+        out.push((String::new(), "cases", Some(Scalar::Num(ds.n_rows as f64)), String::new()));
+    }
     for c in &ds.columns {
         let v = &c.var;
         let show = |s: &Scalar| if v.var_type.is_time() { Scalar::Text(s.num().map_or_else(String::new, |x| dates::show(v.var_type, x))) } else { s.clone() };
         let mut add = |kind, value, label: &str| out.push((v.name.clone(), kind, value, label.to_string()));
+        if needs_type(c) {
+            add("type", None, v.var_type.word());
+        }
         if !v.label.is_empty() {
             add("variable label", None, &v.label);
         }

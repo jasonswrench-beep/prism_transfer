@@ -86,6 +86,12 @@ pub fn detect_delimiter(text: &str) -> char {
 }
 
 pub fn read(b: &[u8], o: &ReadOptions) -> Result<Dataset> {
+    read_with(b, o, None)
+}
+
+/// Reads the data with the rows of the labels file beside them, if there is one.
+pub fn read_with(b: &[u8], o: &ReadOptions, labels: Option<&[Vec<String>]>) -> Result<Dataset> {
+    let told = labels.map(table::told).unwrap_or_default();
     let (text, enc, bad) = decode(b, o.encoding.as_deref())?;
     if text.contains('\0') {
         return Err(Error::damaged("This is not a text file, so it cannot be read as delimited text."));
@@ -107,7 +113,7 @@ pub fn read(b: &[u8], o: &ReadOptions) -> Result<Dataset> {
         ds.notes.push(text::unreadable(bad, enc));
     }
     let top: Vec<Vec<String>> = rows.iter().take(500).cloned().collect();
-    let (n_head, note) = table::header_rows(&top, o.header_rows);
+    let (n_head, note) = table::header_rows(&top, o.header_rows.or(labels.map(|_| 1)));
     if n_head > rows.len() {
         return Err(Error::settings(format!("This file has {}, fewer than the number of header rows chosen.", table::rows_word(rows.len()))));
     }
@@ -134,7 +140,8 @@ pub fn read(b: &[u8], o: &ReadOptions) -> Result<Dataset> {
             c.push(f.next().filter(|v| !v.is_empty()));
         }
     }
-    if !o.raw && empty_end > 0 {
+    let rows_there = cells.first().map_or(0, Vec::len);
+    if !o.raw && empty_end > 0 && told.cases != Some(rows_there) {
         cells.iter_mut().for_each(|c| c.truncate(c.len() - empty_end));
         blank += empty_end;
         short -= short.min(empty_end);
@@ -150,7 +157,14 @@ pub fn read(b: &[u8], o: &ReadOptions) -> Result<Dataset> {
     ds.n_rows = cells.first().map_or(0, Vec::len);
     for (k, (v, c)) in vars.into_iter().zip(cells).enumerate() {
         o.ctl.step(k * 1024, cols * 1024)?;
-        ds.columns.push(if o.raw { Column::new(v, ColumnData::Text(c)) } else { table::typed(v, c, delim == ';', &mut ds.notes) });
+        ds.columns.push(match told.types.get(&v.name) {
+            _ if o.raw => Column::new(v, ColumnData::Text(c)),
+            Some(t) => table::as_type(v, c, *t, &mut ds.notes),
+            None => table::typed(v, c, delim == ';', &mut ds.notes),
+        });
+    }
+    if let Some(l) = labels {
+        table::apply_labels(&mut ds, l);
     }
     Ok(ds)
 }
@@ -183,6 +197,31 @@ pub fn finish_labels(p: &mut Prep, o: &WriteOptions, place: &str) {
             c.var.level = None;
             c.var.value_labels.clear();
             c.var.missing = Missing::default();
+        }
+        // Without the list, a reader goes by what the cells hold.
+        if p.target == "Excel" {
+            let empty = |ds: &Dataset, r: usize| ds.columns.iter().all(|c| c.cell(r).is_none());
+            let mut end = p.ds.n_rows;
+            while end > 0 && empty(&p.ds, end - 1) {
+                end -= 1;
+            }
+            if end < p.ds.n_rows {
+                p.findings.push(Finding::lost_all(Topic::Structure, "Empty cases at the end", p.ds.n_rows - end));
+                p.ds.keep_rows(&(0..end).collect::<Vec<_>>());
+            }
+            for c in &mut p.ds.columns {
+                let none = (0..end).all(|r| c.cell(r).is_none());
+                if let ColumnData::Num(x) = &mut c.data {
+                    if !none && c.var.var_type == VarType::DateTime && x.iter().all(|x| x.is_nan() || x % dates::DAY == 0.0) {
+                        x.iter_mut().for_each(|x| *x /= dates::DAY);
+                        c.var.var_type = VarType::Date;
+                    }
+                }
+                if none {
+                    c.var.var_type = VarType::Number;
+                    c.data = ColumnData::Num(vec![f64::NAN; end]);
+                }
+            }
         }
         p.findings.push(Finding::lost_all(Topic::Labels, "Labels, levels and missing codes, because their file was switched off. The data hold the codes themselves", n));
     }

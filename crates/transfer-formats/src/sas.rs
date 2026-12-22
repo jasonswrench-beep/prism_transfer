@@ -450,8 +450,17 @@ pub fn prepare_xpt(ds: &Dataset, o: &WriteOptions) -> Prep {
     p.codes_to_letters(true);
     p.drop_date_labels(false);
     p.file_label(40, Unit::Bytes);
+    p.trim_labels();
     p.labels(if v5 { 40 } else { 256 }, 32_767, Unit::Bytes);
     p.drop_levels();
+    if v5 && p.ds.columns.iter().all(Column::is_text) {
+        // The format fills its last record with blanks, and does not say how many cases it has.
+        let n = (0..p.ds.n_rows).rev().take_while(|r| p.ds.columns.iter().all(|c| c.cell(*r).is_none())).count();
+        if n > 0 {
+            p.ds.keep_rows(&(0..p.ds.n_rows - n).collect::<Vec<_>>());
+            p.findings.push(Finding::lost_all(Topic::Structure, "Empty cases at the end: version 5 cannot tell them from nothing. Version 8 can", n));
+        }
+    }
     let (mut labels, mut small) = (0, 0);
     for c in &mut p.ds.columns {
         labels += c.var.value_labels.len() + c.var.reason_labels.len();

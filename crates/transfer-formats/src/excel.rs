@@ -100,6 +100,15 @@ pub fn read(b: &[u8], o: &ReadOptions) -> Result<Dataset> {
         None => names.first().cloned().ok_or_else(|| Error::damaged("This workbook has no sheets."))?,
     };
     let unreadable = |_| Error::damaged(format!("The sheet \"{name}\" cannot be read. Open the workbook in Excel, save it again as .xlsx, then try once more."));
+    // The labels this program puts on a second sheet say what the cells alone cannot.
+    let labels: Option<Vec<Vec<String>>> = if names.first() == Some(&name) && names.iter().any(|n| n == "Labels") {
+        let r = wb.worksheet_range("Labels").map_err(unreadable)?;
+        let mut rows: Vec<Vec<String>> = r.rows().map(|r| r.iter().map(|c| show(&cell(c)).unwrap_or_default()).collect()).collect();
+        rows.first().is_some_and(|r| r.iter().eq(table::LABEL_HEAD.iter())).then(|| rows.split_off(1))
+    } else {
+        None
+    };
+    let told = labels.as_deref().map(table::told).unwrap_or_default();
     let range = wb.worksheet_range(&name).map_err(unreadable)?;
     let mut rows: Vec<&[Data]> = range.rows().collect();
     let blank = |r: &&[Data]| r.iter().all(|c| matches!(cell(c), Cell::Empty));
@@ -114,7 +123,7 @@ pub fn read(b: &[u8], o: &ReadOptions) -> Result<Dataset> {
     let cols = range.width();
     let top: Vec<Vec<String>> = rows.iter().take(500).map(|r| r.iter().map(|c| show(&cell(c)).unwrap_or_default()).collect()).collect();
     let mut ds = Dataset::default();
-    let (n_head, note) = table::header_rows(&top, o.header_rows);
+    let (n_head, note) = table::header_rows(&top, o.header_rows.or(labels.as_ref().map(|_| 1)));
     ds.notes.extend(note);
     if n_head > rows.len() {
         return Err(Error::settings(format!("This sheet has {}, fewer than the number of header rows chosen.", table::rows_word(rows.len()))));
@@ -122,12 +131,12 @@ pub fn read(b: &[u8], o: &ReadOptions) -> Result<Dataset> {
     let (vars, note) = table::heads(&top, n_head, cols);
     ds.notes.extend(note);
     let data = &rows[n_head..];
-    ds.n_rows = data.len();
-    check_cells(data.len(), cols)?;
+    ds.n_rows = told.cases.filter(|n| *n <= 1_048_575).unwrap_or(0).max(data.len());
+    check_cells(ds.n_rows, cols)?;
     let mut errors = 0;
     for (k, mut var) in vars.into_iter().enumerate() {
         o.ctl.step(k * 1024, cols * 1024)?;
-        let cells: Vec<Cell> = data.iter().map(|r| r.get(k).map_or(Cell::Empty, cell)).collect();
+        let cells: Vec<Cell> = (0..ds.n_rows).map(|r| data.get(r).and_then(|r| r.get(k)).map_or(Cell::Empty, cell)).collect();
         // Counts of numbers, text, true or false, days, moments and clocks.
         let mut n = [0usize; 6];
         for c in &cells {
@@ -157,6 +166,11 @@ pub fn read(b: &[u8], o: &ReadOptions) -> Result<Dataset> {
             VarType::Time
         } else {
             VarType::Text
+        };
+        let t = match told.types.get(&var.name) {
+            Some(VarType::DateTime) if t == VarType::Date => VarType::DateTime,
+            Some(known) if total == 0 => *known,
+            _ => t,
         };
         var.var_type = t;
         let data = if t == VarType::Text {
@@ -188,14 +202,9 @@ pub fn read(b: &[u8], o: &ReadOptions) -> Result<Dataset> {
     if errors > 0 {
         ds.notes.push(Finding::changed_all(Topic::Missing, "Cells that show an error (such as #DIV/0!) were read as missing", errors));
     }
-    if names.first() == Some(&name) && names.iter().any(|n| n == "Labels") {
-        if let Ok(r) = wb.worksheet_range("Labels") {
-            let mut rows: Vec<Vec<String>> = r.rows().map(|r| r.iter().map(|c| show(&cell(c)).unwrap_or_default()).collect()).collect();
-            if rows.first().is_some_and(|r| r.iter().eq(table::LABEL_HEAD.iter())) {
-                ds.columns.iter_mut().for_each(|c| c.var.value_labels.clear());
-                table::apply_labels(&mut ds, &rows.split_off(1));
-            }
-        }
+    if let Some(l) = labels {
+        ds.columns.iter_mut().for_each(|c| c.var.value_labels.clear());
+        table::apply_labels(&mut ds, &l);
     }
     Ok(ds)
 }

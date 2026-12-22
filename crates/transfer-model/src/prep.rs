@@ -88,13 +88,13 @@ impl Prep {
         for c in &mut self.ds.columns {
             let v = &mut c.var;
             if unit.len(&v.label) > var_max {
-                v.label = unit.cut(&v.label, var_max).to_string();
+                v.label = unit.cut(&v.label, var_max).trim_end().to_string();
                 self.findings.push(Finding::lost(Topic::Labels, &v.name, format!("The end of the variable label: {} holds {var_max} {}", self.target, unit.word()), 1));
             }
             let mut n = 0;
             for l in v.value_labels.iter_mut().map(|l| &mut l.label).chain(v.reason_labels.values_mut()) {
                 if unit.len(l) > value_max {
-                    *l = unit.cut(l, value_max).to_string();
+                    *l = unit.cut(l, value_max).trim_end().to_string();
                     n += 1;
                 }
             }
@@ -104,12 +104,30 @@ impl Prep {
         }
     }
 
+    /// Labels in formats that fill them up with spaces.
+    pub fn trim_labels(&mut self) {
+        let mut n = 0;
+        let mut trim = |s: &mut String| {
+            let k = s.trim_end().len();
+            n += usize::from(k < s.len());
+            s.truncate(k);
+        };
+        trim(&mut self.ds.label);
+        for c in &mut self.ds.columns {
+            trim(&mut c.var.label);
+            c.var.value_labels.iter_mut().map(|l| &mut l.label).chain(c.var.reason_labels.values_mut()).for_each(&mut trim);
+        }
+        if n > 0 {
+            self.findings.push(Finding::changed_all(Topic::Labels, format!("Spaces at the end of labels, which {} does not keep", self.target), n));
+        }
+    }
+
     pub fn file_label(&mut self, max: usize, unit: Unit) {
         if max == 0 && !self.ds.label.is_empty() {
             self.ds.label.clear();
             self.findings.push(Finding::lost_all(Topic::Labels, format!("The label of the whole file: {} has no place for it", self.target), 1));
         } else if unit.len(&self.ds.label) > max {
-            self.ds.label = unit.cut(&self.ds.label, max).to_string();
+            self.ds.label = unit.cut(&self.ds.label, max).trim_end().to_string();
             self.findings.push(Finding::lost_all(Topic::Labels, format!("The end of the file's label: {} holds {max} {}", self.target, unit.word()), 1));
         }
     }
@@ -146,6 +164,20 @@ impl Prep {
     pub fn blank_text(&mut self, trims: bool) {
         for c in &mut self.ds.columns {
             let ColumnData::Text(v) = &mut c.data else { continue };
+            // The words that labels and missing codes belong to follow their cells.
+            let short = |s: &str| if trims { s.trim_end_matches(' ').to_string() } else { s.to_string() };
+            let mut seen = std::collections::HashSet::new();
+            let before = c.var.value_labels.len();
+            for l in &mut c.var.value_labels {
+                l.value = Scalar::Text(short(l.value.text().unwrap_or("")));
+            }
+            c.var.value_labels.retain(|l| l.value.text().is_some_and(|t| !t.is_empty()) && seen.insert(l.value.display()));
+            if c.var.value_labels.len() < before {
+                self.findings.push(Finding::lost(Topic::ValueLabels, &c.var.name, format!("Labels on empty text, or on words that differ only in spaces at the end: {} cannot tell those apart", self.target), before - c.var.value_labels.len()));
+            }
+            seen.clear();
+            let codes = std::mem::take(&mut c.var.missing.codes);
+            c.var.missing.codes = codes.iter().map(|m| short(&m.display())).filter(|t| !t.is_empty() && seen.insert(t.clone())).map(Scalar::Text).collect();
             let (mut blank, mut trimmed, mut nul) = (0, 0, 0);
             for cell in v.iter_mut() {
                 let Some(s) = cell else { continue };
@@ -382,7 +414,8 @@ impl Prep {
                 VarType::DateTime => ((1.0 - dates::SPSS_DAYS) * dates::DAY, dates::DAY),
                 _ => (-99.0, -1.0),
             };
-            let free = |y: f64| !used.contains(&y.to_bits()) && !v.missing.range.is_some_and(|(lo, hi)| y >= lo && y <= hi);
+            // A number inside a range already declared missing is as good as any other.
+            let free = |y: f64| !used.contains(&y.to_bits());
             let mut nums = Vec::new();
             if single {
                 let mut y = start;
@@ -415,7 +448,7 @@ impl Prep {
             for (l, y) in letters.iter().zip(&nums) {
                 let label = v.reason_labels.get(l).cloned().unwrap_or_else(|| format!("Missing (.{l})"));
                 words.push(format!(".{l} is {}", dates::show(v.var_type, *y)));
-                if single {
+                if !v.missing.declares(*y) {
                     v.missing.codes.push(Scalar::Num(*y));
                 }
                 v.value_labels.push(ValueLabel { value: Scalar::Num(*y), label });

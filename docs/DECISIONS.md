@@ -18,3 +18,9 @@ Choices made while building, each with its reason. The specification comes first
 14. **Version 5 transport files can hide empty cases at the end.** The format fills its last record with blanks and does not say how many cases it has. Version 8, the default, says so.
 15. **JASP text categories keep the value that was typed**, with JASP's label as a value label, so nothing is replaced.
 16. **Security notices are checked against osv.dev** for every pinned package, by public package name and version only. On 2026-12-21, 515 packages had none.
+17. **Columns whose values do not show what they are get a "type" row in the labels list.** An empty date column, text that looks like numbers, or empty cases at the end would otherwise read back as something else.
+18. **A labels file left from an earlier transfer is replaced or removed with its CSV**, once the person agrees to replace. An old one would give the new file the wrong labels.
+19. **A comparison with a missing value is neither true nor false**, as in SPSS and SAS. A case stays only when the whole filter is true. A code declared missing counts as missing unless the filter names it: `q1 = -99` finds the refusals.
+20. **Choosing fewer variables or cases is not a loss.** The result says how many went across, under "Good to know", and the exit code stays 0.
+21. **In a folder, two files with one name** (wave1.sav and wave1.csv) become wave1 and wave1_2.
+22. **Tests make up datasets and send each through every format.** Any difference that the findings do not mention fails the test. `PT_SEEDS=from-to` runs more of them.

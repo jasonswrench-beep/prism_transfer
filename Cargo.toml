@@ -36,6 +36,7 @@ bzip2-rs = "0.1.2"
 lzma-rs = "0.3"
 sha2 = "0.11"
 toml = "1.2"
+clap = { version = "4.6", features = ["derive"] }
 tempfile = "3"
 
 [profile.dev]

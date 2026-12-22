@@ -669,9 +669,9 @@ pub fn prepare(ds: &Dataset, o: &WriteOptions) -> Prep {
     // `._` is a SAS missing value; Stata has the letters only.
     let mut under = 0;
     for c in &mut p.ds.columns {
-        under += c.reasons.values().filter(|l| **l == '_').count();
+        let cells = c.reasons.values().filter(|l| **l == '_').count();
         c.reasons.retain(|_, l| *l != '_');
-        c.var.reason_labels.remove(&'_');
+        under += cells.max(usize::from(c.var.reason_labels.remove(&'_').is_some()));
     }
     if under > 0 {
         p.findings.push(Finding::lost_all(Topic::Missing, "The SAS missing value ._ became an ordinary missing value: Stata has the letters .a to .z only", under));

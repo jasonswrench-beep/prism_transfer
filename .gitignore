@@ -11,3 +11,4 @@
 /.claude/
 *.tsbuildinfo
 __pycache__/
+try-it/

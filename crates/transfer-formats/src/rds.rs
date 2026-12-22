@@ -693,7 +693,7 @@ pub fn write(ds: &Dataset, o: &WriteOptions) -> Result<Vec<u8>> {
         let text = c.is_text();
         let words: Vec<&str> = v.value_labels.iter().map(|l| l.label.as_str()).chain(v.reason_labels.values().map(String::as_str)).collect();
         let codes: Vec<String> = v.missing.codes.iter().map(Scalar::display).collect();
-        if !words.is_empty() && !v.var_type.is_time() {
+        if !words.is_empty() {
             let labels = if text {
                 let mut x = W(Vec::new());
                 let vals: Vec<&str> = v.value_labels.iter().filter_map(|l| l.value.text()).collect();

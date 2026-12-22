@@ -20,13 +20,12 @@ fn delimited_text() {
             let out = csv::write(&p, &o).unwrap();
             assert_eq!(csv::verify(&p, &out.main, &o).unwrap(), Vec::<String>::new());
             // With the labels file, everything is back, types included.
-            let mut back = csv::read(&out.main, &ReadOptions::default()).unwrap();
-            table::apply_labels(&mut back, &csv::label_file(&out.beside[0].1).unwrap());
+            let labels = csv::label_file(&out.beside[0].1).unwrap();
+            let back = csv::read_with(&out.main, &ReadOptions::default(), Some(&labels)).unwrap();
             same(&p, &back, ALL);
         }
     }
 }
-use transfer_formats::table;
 
 #[test]
 fn survey_exports_with_three_header_rows() {

@@ -1,0 +1,76 @@
+//! Converting every file in a folder the same way. A damaged file fails alone and the rest go on.
+
+use crate::open::{file_name, stem};
+use crate::{open, transfer, Done, Format, Selection, Target};
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use transfer_model::finding::plural;
+use transfer_model::*;
+
+#[derive(Debug)]
+pub struct Item {
+    pub path: PathBuf,
+    pub result: Result<Done>,
+}
+
+/// The files of a folder this program can read, by ending, in name order. Files that belong to another (labels files,
+/// catalogs) are left out.
+pub fn files(dir: &Path) -> Result<Vec<PathBuf>> {
+    let io = |e| Error::io(&format!("The folder {} could not be opened", dir.display()), e);
+    let mut v: Vec<PathBuf> = std::fs::read_dir(dir).map_err(io)?.filter_map(|e| e.ok().map(|e| e.path())).filter(|p| p.is_file()).collect();
+    v.retain(|p| {
+        let name = file_name(p).to_ascii_lowercase();
+        let owned = name.strip_suffix("-labels.csv").is_some_and(|s| v_has(dir, s));
+        p.extension().is_some_and(|e| Format::from_ext(&e.to_string_lossy()).is_some()) && !name.starts_with("~$") && !name.starts_with('.') && !owned
+    });
+    v.sort_by_key(|p| file_name(p).to_lowercase());
+    Ok(v)
+}
+
+fn v_has(dir: &Path, stem: &str) -> bool {
+    ["csv", "tsv", "txt", "tab"].iter().any(|e| dir.join(format!("{stem}.{e}")).is_file())
+}
+
+/// Converts each file. `each` hears about a file before it starts: its place, how many there are, and its path.
+pub fn convert(list: &[PathBuf], out: &Path, read: &ReadOptions, sel: &Selection, t: &Target, mut each: impl FnMut(usize, usize, &Path)) -> Result<Vec<Item>> {
+    std::fs::create_dir_all(out).map_err(|e| Error::io(&format!("The folder {} could not be made", out.display()), e))?;
+    let mut used = HashSet::new();
+    let mut items = Vec::new();
+    for (k, path) in list.iter().enumerate() {
+        if read.ctl.check().is_err() {
+            break;
+        }
+        each(k, list.len(), path);
+        // Two files may differ only in their ending, as wave1.sav and wave1.csv do.
+        let base = stem(path);
+        let name = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base}_{n}") }).find(|n| used.insert(n.to_lowercase())).expect("an unused name");
+        let to = out.join(format!("{name}.{}", t.format.ext()));
+        let result = open(path, None, read).and_then(|src| transfer(&src, sel, t, &to));
+        items.push(Item { path: path.clone(), result });
+    }
+    Ok(items)
+}
+
+/// One line for the whole folder.
+pub fn sentence(items: &[Item]) -> String {
+    let ok = items.iter().filter(|i| i.result.is_ok()).count();
+    let bad = items.len() - ok;
+    let lossy = items.iter().filter_map(|i| i.result.as_ref().ok()).filter(|d| d.findings.iter().any(|f| f.kind == Kind::Lost)).count();
+    let mut s = format!("{} converted.", plural(ok as u64, "file", "files"));
+    if bad > 0 {
+        s.push_str(&format!(" {} not be converted.", if bad == 1 { "1 file could".into() } else { format!("{bad} files could") }));
+    }
+    s.push_str(&if lossy > 0 { format!(" Something was lost in {}.", plural(lossy as u64, "file", "files")) } else { " Nothing lost.".into() });
+    s
+}
+
+pub fn report(items: &[Item]) -> String {
+    let mut s = format!("Prism Transfer\n\n{}\n", sentence(items));
+    for i in items {
+        match &i.result {
+            Ok(d) => s.push_str(&format!("\n{} to {}\n  {}\n{}", file_name(&i.path), file_name(&d.path), crate::transfer::sentence(d.cases, d.variables, &d.findings, true), crate::transfer::list(&d.findings).trim_start_matches('\n'))),
+            Err(e) => s.push_str(&format!("\n{}\n  Not converted. {e}\n", file_name(&i.path))),
+        }
+    }
+    s.replace('\n', "\r\n")
+}

@@ -456,6 +456,7 @@ pub fn prepare(ds: &Dataset, o: &WriteOptions) -> Prep {
     p.long_text(32_767, Unit::Bytes);
     p.letters_to_codes(true);
     p.file_label(64, Unit::Bytes);
+    p.trim_labels();
     p.labels(256, 120, Unit::Bytes);
     for c in &mut p.ds.columns {
         let v = &mut c.var;
