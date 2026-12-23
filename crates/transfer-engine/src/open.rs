@@ -182,7 +182,7 @@ pub fn open(path: &Path, forced: Option<Format>, o: &ReadOptions) -> Result<Open
             }
             Format::Qdpx => {
                 let mut p = Project::read(&b)?;
-                p.folder = std::path::absolute(path).ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
+                p.folder = transfer_qda::project::whole(path).ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
                 // A project with no cases and no documents has no rows, and can still be copied.
                 let d = transfer_qda::cases::table(&p, &stem(path)).unwrap_or_default();
                 out.project = Some(p);

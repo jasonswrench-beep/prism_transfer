@@ -44,3 +44,11 @@ No file for this could be made without SAS.
 1. Open a file made by Prism Transfer in each program you have.
 2. Look at the labels, the missing codes, the dates and the long text in `essay`.
 3. Choose a `.jasp` file saved by a current JASP, and an old `.xls` file.
+
+## 7. On a Mac
+
+GitHub tests the Mac version and opens it once. Nobody has used it by hand yet.
+
+1. Open the `.dmg`, agree to the licence, and drag **Prism Transfer** to Applications.
+2. Do parts 1 and 2 above, with Cmd in place of Ctrl and the Finder in place of the Windows file window.
+3. With the program open, double-click a saved transfer in the Finder. The open window should show it.

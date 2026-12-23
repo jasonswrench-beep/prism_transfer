@@ -46,6 +46,8 @@ Choose or drop several transcripts together to put them in one project. Each tra
 | F1 | Open this help |
 | Esc | Close a list or a window |
 
+On a Mac, Cmd works in place of Ctrl.
+
 ## Privacy
 
 Everything happens on your computer. Prism Transfer sends nothing anywhere. **Check for updates** opens the download page in your browser, and only when you click it.

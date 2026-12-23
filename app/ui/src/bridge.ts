@@ -2,6 +2,7 @@
 // development bridge) it is HTTP on this computer, and the file pickers become typed paths.
 
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import type { Problem } from './types';
@@ -28,8 +29,10 @@ export function problem(e: unknown): Problem {
 export const reveal = () => (inTauri ? invoke('reveal') : Promise.resolve());
 /** Opens the download page in the browser. */
 export const releases = () => (inTauri ? invoke('releases') : Promise.resolve());
-/** The files the program was started with, by a double click for example. */
+/** The files the computer asked the program to open, by a double click for example. Each is given once. */
 export const startup = () => (inTauri ? invoke<string[]>('startup') : Promise.resolve([] as string[]));
+/** A Mac can ask for another file while the program is open. */
+export const onOpened = async (f: () => void): Promise<() => void> => (inTauri ? listen('opened', f) : () => {});
 
 export async function onDrop(drop: (paths: string[]) => void, over: (on: boolean) => void): Promise<() => void> {
   if (!inTauri) return () => {};

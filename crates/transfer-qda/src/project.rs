@@ -251,8 +251,6 @@ impl Project {
         let mut out = Vec::new();
         self.root.each(&mut |n| {
             for p in PATHS.iter().filter_map(|a| taken(n, a, &base)) {
-                // Without any "..", so the person sees where the file really is.
-                let p = std::path::absolute(&p).unwrap_or(p);
                 if !out.contains(&p) {
                     out.push(p);
                 }
@@ -334,7 +332,7 @@ fn points_out(n: &Node, a: &str) -> bool {
 /// The file outside the package that this attribute names, when it is there and of a kind that may be taken in.
 fn taken(n: &Node, a: &str, base: &Path) -> Option<PathBuf> {
     let also = n.attr("currentPath").filter(|_| a == "path");
-    [n.attr(a).filter(|_| points_out(n, a))?].into_iter().chain(also).filter_map(|p| outside_path(p, base)).find(|p| may_take(p))
+    [n.attr(a).filter(|_| points_out(n, a))?].into_iter().chain(also).filter_map(|p| outside_path(p, base)).filter(|p| p.is_absolute()).filter_map(|p| whole(&p).ok()).find(|p| may_take(p))
 }
 
 /// Some readers take the coder from the selection and not from the coding in it. A selection coded by several people
@@ -451,6 +449,24 @@ fn outside_path(p: &str, base: &Path) -> Option<PathBuf> {
     }
 }
 
+/// The whole path without any "..", from the text of the path alone, so what is checked, shown and used is one place.
+/// Windows does this itself. Elsewhere the system leaves the ".." in.
+pub fn whole(p: &Path) -> std::io::Result<PathBuf> {
+    let p = std::path::absolute(p)?;
+    if cfg!(windows) {
+        return Ok(p);
+    }
+    let mut out = PathBuf::new();
+    for c in p.components() {
+        if c == std::path::Component::ParentDir {
+            out.pop();
+        } else {
+            out.push(c);
+        }
+    }
+    Ok(out)
+}
+
 /// A whole path on a drive of this computer. The disk is not asked about any other, since asking about a network place
 /// connects to it.
 #[cfg(windows)]
@@ -481,14 +497,17 @@ pub fn on_a_network(p: &Path) -> bool {
     }
 }
 
+/// The folders where a Mac or Linux connects to another computer as soon as a name in them is used. A shared folder that is
+/// already connected looks like any other place.
 #[cfg(not(windows))]
-pub fn on_a_network(_: &Path) -> bool {
-    false
+pub fn on_a_network(p: &Path) -> bool {
+    let mut c = p.components().skip(1);
+    c.next().is_some_and(|x| ["net", "network"].iter().any(|n| x.as_os_str().eq_ignore_ascii_case(n))) && c.next().is_some()
 }
 
 #[cfg(not(windows))]
 fn on_this_computer(p: &Path) -> bool {
-    p.is_absolute()
+    p.is_absolute() && !on_a_network(p)
 }
 
 /// Only documents, pictures and recordings are taken in, so a project cannot ask for just any file.

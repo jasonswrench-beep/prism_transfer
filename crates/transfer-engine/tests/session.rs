@@ -139,6 +139,18 @@ fn a_saved_transfer_asks_before_it_uses_a_network() {
     assert_eq!(s.asks(Path::new(r"C:\d\t.prismtransfer")).len(), 2);
 }
 
+#[cfg(not(windows))]
+#[test]
+fn a_saved_transfer_asks_before_it_uses_a_network() {
+    let d = tempfile::tempdir().unwrap();
+    for far in ["/net/nobody.invalid/x.csv", "/Network/Servers/nobody.invalid/x.csv", "//net/nobody.invalid/x.csv", "/tmp/../net/nobody.invalid/x.csv"] {
+        let v = loaded(d.path(), &format!("file = '{far}'"), "file = 'b.csv'").unwrap();
+        assert!(asks(&v).len() == 1 && asks(&v)[0].contains("reads a file on another computer") && asks(&v)[0].contains("nobody.invalid"), "{v}");
+        let v = loaded(d.path(), "file = 'a.csv'", &format!("file = '{far}'")).unwrap();
+        assert!(asks(&v).len() == 1 && asks(&v)[0].contains("saves the new file on another computer"), "{v}");
+    }
+}
+
 #[test]
 fn a_saved_transfer_cannot_agree_to_outside_files_itself() {
     let d = tempfile::tempdir().unwrap();

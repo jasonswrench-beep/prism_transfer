@@ -3,7 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde_json::{json, Value};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use transfer_engine::session::{problem, Session};
 
 const RELEASES: &str = "https://github.com/jasonswrench-beep/prism_transfer/releases";
@@ -18,9 +18,16 @@ async fn call(session: tauri::State<'_, Arc<Session>>, cmd: String, args: Value)
         .map_err(|e| problem(&e))
 }
 
+/// The files the computer asked the program to open, until the window takes them.
+struct Opened(Mutex<Vec<String>>);
+
 /// The files the program was started with. A saved transfer opens ready to run, and never runs by itself.
 #[tauri::command]
-fn startup() -> Vec<String> {
+fn startup(opened: tauri::State<'_, Opened>) -> Vec<String> {
+    std::mem::take(&mut *opened.0.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
+fn arguments() -> Vec<String> {
     std::env::args_os().skip(1).filter_map(|a| std::path::absolute(a).ok()).filter(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned()).collect()
 }
 
@@ -67,7 +74,18 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Arc::new(Session::default()))
+        .manage(Opened(Mutex::new(arguments())))
         .invoke_handler(tauri::generate_handler![call, startup, reveal, releases])
-        .run(tauri::generate_context!())
-        .expect("Prism Transfer could not start its window");
+        .build(tauri::generate_context!())
+        .expect("Prism Transfer could not start its window")
+        .run(|_app, _event| {
+            // A Mac names a file opened from the Finder in an event, also while the program is already open.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = _event {
+                use tauri::{Emitter, Manager};
+                let files = urls.iter().filter_map(|u| u.to_file_path().ok()).filter(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned());
+                _app.state::<Opened>().0.lock().unwrap_or_else(|e| e.into_inner()).extend(files);
+                let _ = _app.emit("opened", ());
+            }
+        });
 }

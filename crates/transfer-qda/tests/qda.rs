@@ -460,9 +460,11 @@ fn hostile_and_damaged_files_get_a_plain_answer() {
 #[test]
 fn outside_files_come_in_only_when_agreed() {
     let d = tempfile::tempdir().unwrap();
-    let f = d.path().join("ride one.mp3");
+    // The real place: a Mac's temporary folder is reached through a link.
+    let home = std::path::PathBuf::from(d.path().canonicalize().unwrap().to_string_lossy().trim_start_matches(r"\\?\"));
+    let f = home.join("ride one.mp3");
     std::fs::write(&f, b"ID3 sound").unwrap();
-    let secret = d.path().join("passwords.ini");
+    let secret = home.join("passwords.ini");
     std::fs::write(&secret, b"x").unwrap();
     let url = |p: &std::path::Path| format!("absolute:///{}", p.to_string_lossy().replace('\\', "/").replace(' ', "%20"));
     let x = format!(
@@ -470,7 +472,7 @@ fn outside_files_come_in_only_when_agreed() {
         g(1), url(&f), g(2), g(3), url(&secret), g(4)
     );
     let mut p = Project::read(&package(&[("project.qde", x.as_bytes())])).unwrap();
-    p.folder = d.path().canonicalize().unwrap().to_string_lossy().trim_start_matches(r"\\?\").into();
+    p.folder = home;
     // The person is shown the files that would come in, and only those.
     assert_eq!(p.outside(), [p.folder.join("ride one.mp3")]);
     let (no, found) = p.prepare(false);

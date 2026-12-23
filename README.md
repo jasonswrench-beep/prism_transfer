@@ -7,6 +7,7 @@ Choose a file, choose a format, click Transfer. Before anything is written, the 
 - `RUN PRISM TRANSFER.bat` starts the program from this source.
 - `TEST PRISM TRANSFER.bat` runs every test and writes `docs/VALIDATION-REPORT.md`.
 - `BUILD PRISM TRANSFER INSTALLER.bat` builds the Windows installer from a tagged commit.
+- `.github/workflows/mac.yml` tests and builds the version for Apple silicon Macs on GitHub.
 
 ## Formats
 

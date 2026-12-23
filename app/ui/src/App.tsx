@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import icon from './icon.svg';
-import { call, onDrop, pickFiles, pickSave, problem, reveal, startup } from './bridge';
+import { call, onDrop, onOpened, pickFiles, pickSave, problem, reveal, startup } from './bridge';
 import { FormatMenu } from './FormatMenu';
 import { Help } from './Help';
 import { Cases, Folder, Preview, Settings, tidy, Variables, type Edit } from './Options';
@@ -161,8 +161,7 @@ export function App() {
 
   useEffect(() => {
     void call<Format[]>('formats').then(setFormats, (e) => setWrong(problem(e)));
-    void startup().then(openPaths);
-  }, [openPaths]);
+  }, []);
 
   // The result takes the focus, so the keyboard and a screen reader are where the news is.
   useEffect(() => {
@@ -180,6 +179,27 @@ export function App() {
       off();
     };
   }, [openPaths]);
+
+  // The files the computer asked for: at the start and, on a Mac, later too. They wait until the window is free.
+  const [asked, setAsked] = useState(0);
+  const free = !blocked.current;
+  useEffect(() => {
+    if (free) void startup().then(openPaths);
+  }, [free, asked, openPaths]);
+  useEffect(() => {
+    let off = () => {};
+    let gone = false;
+    const more = () => setAsked((n) => n + 1);
+    void onOpened(more).then((f) => {
+      if (gone) return f();
+      off = f;
+      more();
+    });
+    return () => {
+      gone = true;
+      off();
+    };
+  }, []);
 
   const edit: Edit = useCallback((change) => {
     setSaved((s) => s && change(s));
@@ -266,7 +286,7 @@ export function App() {
     if (e.key === 'F1') {
       e.preventDefault();
       setHelp((h) => h ?? 'guide');
-    } else if (blocked.current || !e.ctrlKey) return;
+    } else if (blocked.current || !(e.ctrlKey || e.metaKey)) return;
     else if (e.key.toLowerCase() === 'o') {
       e.preventDefault();
       void choose();

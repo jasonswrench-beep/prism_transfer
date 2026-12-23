@@ -4,6 +4,7 @@ use crate::{Format, Selection};
 use serde::{Deserialize, Serialize};
 use std::path::{Component, Path, PathBuf};
 use transfer_model::*;
+use transfer_qda::project::whole;
 
 pub const EXT: &str = "prismtransfer";
 
@@ -170,15 +171,15 @@ impl Saved {
         if t.input.file.is_empty() || t.output.file.is_empty() {
             return Err(Error::settings("This saved transfer does not name both a file to read and a file to write."));
         }
-        let dir = std::path::absolute(path).ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
+        let dir = whole(path).ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
         for f in [&mut t.input.file, &mut t.output.file].into_iter().chain(&mut t.input.more) {
             // Without the ".." a path may hold, so the window shows the place it really is.
             // A path with a hidden character in it is refused: Windows would stop reading the name there.
             if f.chars().any(char::is_control) {
-                return Err(Error::settings("This saved transfer names a file in a way Windows does not allow."));
+                return Err(Error::settings("This saved transfer names a file in a way that is not allowed."));
             }
             let p = dir.join(&*f);
-            *f = std::path::absolute(&p).map_err(|e| Error::io(&format!("{} is not a usable place", p.display()), e))?.to_string_lossy().into_owned();
+            *f = whole(&p).map_err(|e| Error::io(&format!("{} is not a usable place", p.display()), e))?.to_string_lossy().into_owned();
         }
         crate::transfer::ending(Path::new(&t.output.file), t.target()?.format)?;
         Ok(t)
@@ -187,7 +188,7 @@ impl Saved {
     /// What a saved transfer read from `path` would do that the person should agree to first, since someone else may
     /// have made it. Nothing it names has been opened or looked for yet, because looking on a network connects to it.
     pub fn asks(&self, path: &Path) -> Vec<String> {
-        let home = std::path::absolute(path).ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
+        let home = whole(path).ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
         let far = |p: &Path| transfer_qda::project::on_a_network(p) && !same_root(p, &home);
         let mut v = Vec::new();
         for f in std::iter::once(&self.input.file).chain(&self.input.more).filter(|f| far(Path::new(f))) {
@@ -205,7 +206,7 @@ impl Saved {
     /// Writes the file, with paths given from its own folder when they can be.
     pub fn store(&self, path: &Path) -> Result<()> {
         let mut t = self.clone();
-        let dir = std::path::absolute(path).ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
+        let dir = whole(path).ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
         for f in [&mut t.input.file, &mut t.output.file].into_iter().chain(&mut t.input.more) {
             *f = relative(Path::new(&*f), &dir);
         }
@@ -272,6 +273,11 @@ fn alike(a: &Component, b: &Component) -> bool {
 
 /// Whether two whole paths are on the same drive or the same share.
 fn same_root(a: &Path, b: &Path) -> bool {
+    if !cfg!(windows) {
+        // A share there is a folder like any other: /net/computer/share.
+        let share = |p: &Path| p.components().take(4).map(|c| c.as_os_str().to_ascii_lowercase()).collect::<Vec<_>>();
+        return share(a) == share(b);
+    }
     matches!((a.components().next(), b.components().next()), (Some(x), Some(y)) if alike(&x, &y))
 }
 
@@ -283,7 +289,7 @@ fn inside(p: &Path, dir: &Path) -> bool {
 
 /// A path as seen from a folder, or the whole path when they share no root.
 fn relative(p: &Path, dir: &Path) -> String {
-    let p = std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
+    let p = whole(p).unwrap_or_else(|_| p.to_path_buf());
     let (a, b): (Vec<Component>, Vec<Component>) = (p.components().collect(), dir.components().collect());
     let same = a.iter().zip(&b).take_while(|(x, y)| x.as_os_str().eq_ignore_ascii_case(y.as_os_str())).count();
     if same < 2 && a.first() != b.first() {
