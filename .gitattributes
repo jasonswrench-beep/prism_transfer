@@ -4,5 +4,7 @@
 # Fixtures are compared byte for byte.
 tests/fixtures/** -text
 *.png binary
+*.pdf binary
+*.docx binary
 *.ico binary
 *.icns binary
