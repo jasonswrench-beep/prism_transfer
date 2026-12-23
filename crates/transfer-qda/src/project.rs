@@ -123,10 +123,11 @@ impl Project {
         self.root.one("Sources").map_or(&[], |s| &s.kids)
     }
 
-    /// "3 documents, 12 codes and 40 codings", or "2 documents and 4 cases" before anything is coded.
+    /// "3 documents, 12 codes and 40 codings", or "2 documents and 4 cases" before anything is coded. The code a
+    /// new project starts with does not count.
     pub fn size(&self) -> String {
         let n = |k: &str| self.root.count(k) as u64;
-        if n("Code") + n("Coding") == 0 && n("Case") > 0 {
+        if n("Code") <= 1 && n("Coding") == 0 && n("Case") > 0 {
             return format!("{} and {}", plural(self.sources().len() as u64, "document", "documents"), plural(n("Case"), "case", "cases"));
         }
         format!("{}, {} and {}", plural(self.sources().len() as u64, "document", "documents"), plural(n("Code"), "code", "codes"), plural(n("Coding"), "coding", "codings"))
@@ -164,7 +165,23 @@ impl Project {
         }
         // The order the standard asks for, after the changes above.
         out.extend(schema::tidy(&mut p.root));
+        out.extend(fix("The project had no codes, and some programs cannot open one like that. It now has a code named \"New code\", which you can rename or delete", usize::from(p.first_code())));
         (p, out)
+    }
+
+    /// Gives a project without codes one to start with. The standard does not allow an empty list of codes, and QDA
+    /// Miner 6 stops with an error on a project that has no list at all.
+    pub(crate) fn first_code(&mut self) -> bool {
+        if self.root.count("Code") > 0 {
+            return false;
+        }
+        let id = guid(&["first code", self.root.attr("name").unwrap_or("")]);
+        let about = "Prism Transfer added this code because some programs cannot open a project without one. You can rename or delete it.";
+        let code = Node::new("Code").with("guid", id).with("name", "New code").with("isCodable", "true").holding([Node::text("Description", about)]);
+        self.root.kids.retain(|k| k.name != "CodeBook");
+        let at = usize::from(self.root.kids.first().is_some_and(|k| k.name == "Users"));
+        self.root.kids.insert(at, Node::new("CodeBook").holding([Node::new("Codes").holding([code])]));
+        true
     }
 
     fn past_the_end(&self) -> usize {

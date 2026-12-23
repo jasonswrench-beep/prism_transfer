@@ -19,5 +19,6 @@ A code's count holds its own codings, and not those of the codes under it. A cas
 
 ## Good to know
 
+- A project without codes gets one, named "New code", because some programs cannot open a project without any. Rename it or delete it.
 - Some projects point to recordings outside the file. They stay outside unless you choose to take them in, under Format settings. A saved transfer that takes them in shows you their names and asks each time.
 - Project files that only one program can open are not read. In that program, export the project as REFI-QDA.

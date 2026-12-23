@@ -483,6 +483,9 @@ pub fn project(list: &[Transcript], name: &str) -> Project {
         p.root.kids.push(Node::new("Cases").holding(cases));
     }
     p.root.kids.push(Node::new("Sources").holding(sources));
+    if p.first_code() {
+        p.notes.push(Finding::kept(Topic::Codes, "The project has one code to start with, \"New code\", because some programs cannot open a project without any. You can rename or delete it", 1));
+    }
     if shared > 0 {
         p.notes.push(Finding::kept(Topic::Cases, "Speaker names found in several transcripts are a case for each transcript, since they may be different people", shared));
     }

@@ -177,8 +177,9 @@ td { max-width: 18rem; overflow-wrap: anywhere; }
 .data th, .data td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 16rem; }
 .data thead small { overflow: hidden; text-overflow: ellipsis; }
 .vars { width: 100%; }
+.vars tr > :last-child { white-space: nowrap; overflow-wrap: normal; }
 .vars input:not([type='checkbox']) { width: 100%; min-width: 7rem; }
-.vars tbody th { font-weight: 400; overflow-wrap: anywhere; }
+.vars tbody th { font-weight: 400; min-width: 8.5rem; overflow-wrap: anywhere; }
 .vars .out th, .vars .out td { color: var(--muted); text-decoration: line-through; }
 .twolists { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
 .codes { list-style: none; padding: 0; max-height: 20rem; overflow: auto; }

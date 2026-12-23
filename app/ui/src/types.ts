@@ -2,6 +2,8 @@ export interface Problem {
   kind: 'failed' | 'cancelled' | 'needs';
   choice: string | null;
   message: string;
+  /** The file that could not be opened, when that is what went wrong. */
+  unopened?: string;
 }
 export interface Format {
   id: string;

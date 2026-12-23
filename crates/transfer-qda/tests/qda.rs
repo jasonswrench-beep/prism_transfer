@@ -408,6 +408,20 @@ fn transcripts() {
     assert!(new.verify(&out).unwrap().is_empty());
     assert_eq!(out, transcript::project(&[t, transcript::read(VTT.as_bytes(), T::Captions, "ride", None).unwrap()], "Two talks").prepare(false).0.write().unwrap());
 
+    // QDA Miner 6 stops with an error on a project without a code, and the standard asks for one in a list of codes.
+    let codes = |p: &Project| p.root.one("CodeBook").and_then(|b| b.one("Codes")).map_or(0, |c| c.count("Code"));
+    let (one, said) = p.prepare(false);
+    assert_eq!((codes(&one), has(&said, Kind::Kept, "one code to start with"), has(&said, Kind::Changed, "had no codes")), (1, 1, 0));
+    // A project from elsewhere gets one too, and there it counts as a change.
+    let mut with_users = p.clone();
+    with_users.root.kids.retain(|k| k.name != "CodeBook");
+    let (two, said) = with_users.prepare(false);
+    assert_eq!((codes(&two), has(&said, Kind::Changed, "had no codes")), (1, 1));
+    with_users.root.kids.insert(0, Node::new("Users").holding([Node::new("User").with("guid", "00000001-0000-4000-8000-000000000001").with("name", "Bo")]));
+    with_users.root.kids.push(Node::new("CodeBook").holding([Node::new("Codes")]));
+    let order: Vec<String> = with_users.prepare(false).0.root.kids.iter().map(|k| k.name.clone()).collect();
+    assert_eq!(order, ["Users", "CodeBook", "Cases", "Sources"]);
+
     assert!(transcript::has_speakers(TALK));
     assert!(!transcript::has_speakers("a,b\n1,2\nTime: 10:30\nhttp://x\nhttp://y"));
 }

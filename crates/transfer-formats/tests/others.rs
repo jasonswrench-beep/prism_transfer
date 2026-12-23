@@ -64,6 +64,28 @@ fn excel_both_ways() {
 }
 
 #[test]
+fn excel_dates_fit_their_columns() {
+    let p = excel::prepare(&study(), &o()).ready().unwrap().0;
+    let b = excel::write(&p, &o()).unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).unwrap();
+    let mut x = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("xl/worksheets/sheet1.xml").unwrap(), &mut x).unwrap();
+    for (k, c) in p.columns.iter().enumerate() {
+        let least = match c.var.var_type {
+            VarType::Date | VarType::Time => 11.0,
+            VarType::DateTime => 19.5,
+            _ => continue,
+        };
+        let k = k + 1;
+        let wide = x.split("<col ").skip(1).any(|t| {
+            let n = |a: &str| t.split(&format!("{a}=\"")).nth(1).and_then(|s| s.split('"').next()).and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.0);
+            (n("min") as usize..=n("max") as usize).contains(&k) && n("width") >= least
+        });
+        assert!(wide, "{} is too narrow", c.var.name);
+    }
+}
+
+#[test]
 fn transport_files_both_versions() {
     for ds in [study(), letters()] {
         for v in [5, 8] {

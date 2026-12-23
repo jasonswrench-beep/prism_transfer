@@ -267,6 +267,10 @@ pub fn write(ds: &Dataset, o: &WriteOptions) -> Result<Vec<u8>> {
                     VarType::Time => (DAY, 0.0, Some(if over { &long } else { &clock })),
                     _ => (1.0, 0.0, None),
                 };
+                // Excel shows ######## for a date wider than its column.
+                if fm.is_some() {
+                    ws.set_column_width(k, if c.var.var_type == VarType::DateTime { 20.0 } else { 12.0 }).map_err(wrong)?;
+                }
                 for (r, x) in v.iter().enumerate().filter(|(_, x)| !x.is_nan()) {
                     let r = r as u32 + 1;
                     match fm {

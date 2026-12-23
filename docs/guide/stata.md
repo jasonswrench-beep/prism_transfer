@@ -8,6 +8,7 @@
 - Variable labels up to 80 characters, and labels on whole numbers
 - Up to 26 missing reasons for each variable, `.a` to `.z`, with their labels
 - Dates, times, and dates with times
+- Measurement levels, as notes on the variables
 
 ## Good to know
 

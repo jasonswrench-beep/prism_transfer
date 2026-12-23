@@ -43,7 +43,10 @@ export function App() {
   const [info, setInfo] = useState<Opened | null>(null);
   const [own, setOwn] = useState(false); // the person chose the new file's name
   const [checked, setChecked] = useState<Checked | null>(null);
+  /** What went wrong with something the person did. It stays until they do something else. */
   const [wrong, setWrong] = useState<Problem | null>(null);
+  /** What is wrong with the settings as they are. The next check takes its place. */
+  const [unfit, setUnfit] = useState<Problem | null>(null);
   const [work, setWork] = useState<'' | 'Opening' | 'Transferring'>('');
   const [away, setAway] = useState(false); // a folder is being converted
   const [exists, setExists] = useState<Exists | null>(null);
@@ -97,6 +100,7 @@ export function App() {
     const me = ++turn.current;
     setWork('Opening');
     setWrong(null);
+    setUnfit(null);
     setChecked(null);
     setDone(null);
     setSaid('');
@@ -117,7 +121,7 @@ export function App() {
       setSaved({ ...s, output: { ...s.output, format: to, file } });
       return true;
     } catch (e) {
-      if (me === turn.current && problem(e).kind !== 'cancelled') setWrong(problem(e));
+      if (me === turn.current && problem(e).kind !== 'cancelled') setWrong({ ...problem(e), unopened: base(s.input.file) });
       return false;
     } finally {
       if (me === turn.current) setWork('');
@@ -204,6 +208,7 @@ export function App() {
   const edit: Edit = useCallback((change) => {
     setSaved((s) => s && change(s));
     setDone(null);
+    setWrong(null);
     setSaid('');
   }, []);
 
@@ -222,12 +227,12 @@ export function App() {
         (c) => {
           if (!live) return;
           setChecked(c);
-          setWrong(null);
+          setUnfit(null);
         },
         (e) => {
           if (!live || problem(e).kind === 'cancelled') return;
           setChecked(null);
-          setWrong(problem(e));
+          setUnfit(problem(e));
         },
       );
     }, 200);
@@ -238,7 +243,8 @@ export function App() {
   }, [wire]);
 
   const setFormat = async (id: string) => {
-    if (!saved) return;
+    // The same format changes nothing, so no new check would come to bring the note and the button back.
+    if (!saved || id === to) return;
     const ext = formats.find((f) => f.id === id)?.ext ?? '';
     const file = own && saved.output.file ? saved.output.file.replace(/(\.[^.\\/]*)?$/, `.${ext}`) : await call<string>('place', { path: saved.input.file, to: id });
     setChecked(null);
@@ -276,6 +282,7 @@ export function App() {
     setDone(null);
     setChecked(null);
     setWrong(null);
+    setUnfit(null);
     setSaid('');
     window.setTimeout(() => document.getElementById('choose')?.focus(), 0);
   };
@@ -385,7 +392,17 @@ export function App() {
         {wrong && (
           <div className="notice lost" role="alert">
             <Sign is="lost" />
-            <div>{wrong.message}</div>
+            <div>
+              {wrong.unopened && <p>{wrong.unopened} was not opened.</p>}
+              <p>{wrong.message}</p>
+              {wrong.unopened && info && !work && <p>{base(info.path)} is still open, as it was.</p>}
+            </div>
+          </div>
+        )}
+        {unfit && !work && !done && (
+          <div className="notice lost" role="alert">
+            <Sign is="lost" />
+            <div>{unfit.message}</div>
           </div>
         )}
         {said && (
@@ -397,7 +414,7 @@ export function App() {
 
         {work && <Working what={work} />}
 
-        {info && !done && !work && checked && !wrong && (
+        {info && !done && !work && checked && (
           <div className={`notice ${checked.questions.length ? 'changed' : ['ok', 'changed', 'lost'][checked.code]}`}>
             <Sign is={checked.questions.length ? 'changed' : ((['ok', 'changed', 'lost'] as const)[checked.code] ?? 'ok')} />
             <div role="status">
