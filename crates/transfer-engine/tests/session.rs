@@ -96,8 +96,9 @@ fn a_saved_transfer_cannot_make_a_program() {
         assert!(Session::default().call("transfer", json!({ "saved": t })).is_err(), "{name}");
         assert!(!d.path().join(name).exists());
     }
-    // Windows stops reading a name at a zero, and a colon names a part inside another file.
-    for name in ["y.bat\0.csv", "y.bat\u{1}.csv", "y.bat:z.csv"] {
+    // Windows stops reading a name at a zero, and a colon names a part inside another file. On a Mac a colon is a
+    // character like any other, and the file is a .csv.
+    for name in ["y.bat\0.csv", "y.bat\u{1}.csv", "y.bat:z.csv"].into_iter().filter(|n| cfg!(windows) || !n.contains(':')) {
         let quoted = serde_json::to_string(name).unwrap();
         assert!(loaded(&d.path().join("down"), "file = 'a.csv'", &format!("file = {quoted}\nformat = 'csv'")).is_err(), "{name:?}");
         let t = saved(&d.path().join("down/a.csv"), "csv", &d.path().join("down").join(name));
