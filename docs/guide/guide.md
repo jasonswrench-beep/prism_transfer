@@ -28,7 +28,7 @@ Click **Save details** to keep the list as a text file. It holds names, labels a
 - **Cases** keeps the cases that fit a condition, or takes a random sample. The same sample number always takes the same cases.
 - **Format settings** holds the choices for reading this file and writing the new one.
 - **Folder** converts every file in a folder the same way. One damaged file does not stop the rest.
-- **Saved transfers** keeps all of these settings in a small file, so you can run the same transfer again. Double-click a saved transfer to open it. It waits for you to click Transfer.
+- **Saved transfers** keeps all of these settings in a small file, so you can run the same transfer again. Double-click a saved transfer to open it. It waits for you to click Transfer. It asks first if it would use another computer, save outside its own folder, or copy your documents into a project. If someone else sent it and you did not expect that, choose Cancel.
 
 ## Several transcripts
 

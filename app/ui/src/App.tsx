@@ -5,7 +5,7 @@ import { FormatMenu } from './FormatMenu';
 import { Help } from './Help';
 import { Cases, Folder, Preview, Settings, tidy, Variables, type Edit } from './Options';
 import { Findings, Fold, Modal, Sign, Working } from './parts';
-import type { Checked, Done, Exists, Format, Input, Opened, Problem, Saved } from './types';
+import type { Checked, Done, Exists, Format, Input, Loaded, Opened, Problem, Saved } from './types';
 import { version } from '../package.json';
 
 const kept = (key: string, or: string) => {
@@ -23,6 +23,15 @@ const keep = (key: string, v: string) => {
   }
 };
 const blank = (input: Input): Saved => ({ version: 1, input, output: { file: '' } });
+/** Something a saved transfer would do that needs a yes. */
+interface Question {
+  title: string;
+  text: string;
+  list: string[];
+  yes: string;
+  no: string;
+  answer: (yes: boolean) => void;
+}
 const base = (p: string) => p.replace(/^.*[\\/]/, '');
 const folderOf = (p: string) => p.slice(0, p.length - base(p).length).replace(/[\\/]$/, '');
 
@@ -39,6 +48,7 @@ export function App() {
   const [away, setAway] = useState(false); // a folder is being converted
   const [exists, setExists] = useState<Exists | null>(null);
   const [done, setDone] = useState<Done | null>(null);
+  const [question, setQuestion] = useState<Question | null>(null);
   const [help, setHelp] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const [said, setSaid] = useState('');
@@ -68,7 +78,21 @@ export function App() {
     });
   }, []);
 
-  /** Opens a file with the settings a saved transfer holds, or as it comes. */
+  const ask = useCallback(
+    (q: Omit<Question, 'answer'>) =>
+      new Promise<boolean>((answer) =>
+        setQuestion({
+          ...q,
+          answer: (yes) => {
+            setQuestion(null);
+            answer(yes);
+          },
+        }),
+      ),
+    [],
+  );
+
+  /** Opens a file with the settings a saved transfer holds, or as it comes. True when it opened. */
   const openAs = useCallback(async (s: Saved, mine: boolean) => {
     const me = ++turn.current;
     setWork('Opening');
@@ -78,7 +102,7 @@ export function App() {
     setSaid('');
     try {
       const o = await call<Opened>('open', { input: s.input });
-      if (me !== turn.current) return;
+      if (me !== turn.current) return false;
       let to = s.output.format;
       if (!to) {
         const last = kept('recent', '').split(',').find((r) => o.targets.includes(r) && r !== o.format);
@@ -87,12 +111,14 @@ export function App() {
         to = undefined;
       }
       const file = mine && s.output.file ? s.output.file : to ? await call<string>('place', { path: s.input.file, to }) : '';
-      if (me !== turn.current) return;
+      if (me !== turn.current) return false;
       setInfo(o);
       setOwn(mine);
       setSaved({ ...s, output: { ...s.output, format: to, file } });
+      return true;
     } catch (e) {
       if (me === turn.current && problem(e).kind !== 'cancelled') setWrong(problem(e));
+      return false;
     } finally {
       if (me === turn.current) setWork('');
     }
@@ -103,7 +129,19 @@ export function App() {
       if (!paths.length) return;
       if (paths[0]!.toLowerCase().endsWith('.prismtransfer')) {
         try {
-          await openAs(await call<Saved>('load', { path: paths[0] }), true);
+          // Someone else may have made it, so nothing it names is opened before the answer.
+          const l = await call<Loaded>('load', { path: paths[0] });
+          if (l.asks.length) {
+            const text = 'If someone else sent you this saved transfer, go on only if you expected this.';
+            if (!(await ask({ title: `Use ${base(paths[0]!)}?`, text, list: l.asks, yes: 'Use it', no: 'Cancel' }))) return;
+          }
+          if (!(await openAs(l.saved, true)) || !l.documents) return;
+          const list = await call<string[]>('documents', { input: l.saved.input });
+          if (!list.length) return;
+          const text = 'This saved transfer copies these files from this computer into the new project. Anyone who gets the new project can read them.';
+          if (await ask({ title: 'Copy these files into the new project?', text, list, yes: 'Copy them', no: 'Leave them out' })) {
+            setSaved((s) => s && { ...s, output: { ...s.output, outside_files: true } });
+          }
         } catch (e) {
           setWrong(problem(e));
         }
@@ -111,7 +149,7 @@ export function App() {
       }
       await openAs(blank({ file: paths[0]!, ...(paths.length > 1 ? { more: paths.slice(1) } : {}) }), false);
     },
-    [openAs],
+    [ask, openAs],
   );
 
   const choose = useCallback(async () => {
@@ -130,7 +168,7 @@ export function App() {
   }, [done, work]);
 
   const blocked = useRef(false);
-  blocked.current = busy || help !== null || exists !== null;
+  blocked.current = busy || help !== null || exists !== null || question !== null;
   useEffect(() => {
     let off = () => {};
     let gone = false;
@@ -449,6 +487,24 @@ export function App() {
         </Fold>
       </main>
 
+      {question && (
+        <Modal key={question.title} title={question.title} close={() => question.answer(false)}>
+          <p>{question.text}</p>
+          <ul className="asked">
+            {question.list.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+          <div className="row">
+            <button type="button" className="primary" onClick={() => question.answer(false)}>
+              {question.no}
+            </button>
+            <button type="button" onClick={() => question.answer(true)}>
+              {question.yes}
+            </button>
+          </div>
+        </Modal>
+      )}
       {exists && (
         <Modal title={exists.exists.length === 1 ? 'This file is already there' : 'These files are already there'} close={() => setExists(null)}>
           <p>{exists.exists.join(' and ')}</p>

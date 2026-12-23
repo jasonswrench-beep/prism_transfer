@@ -74,9 +74,17 @@ impl Session {
             "save" => saved()?.store(Path::new(&a.path)).map(|()| Value::Null),
             "load" => {
                 // A saved transfer may leave the format to the file's ending. The window needs it said.
-                let mut s = Saved::load(Path::new(&a.path))?;
+                let path = Path::new(&a.path);
+                let mut s = Saved::load(path)?;
                 s.output.format = Some(s.target()?.format.id().into());
-                Ok(json!(s))
+                // Someone else may have made it. The window asks about these before it opens anything, and it takes in
+                // a project's outside documents only when the person agrees to them by name.
+                let documents = s.output.outside_files.take() == Some(true);
+                Ok(json!({ "asks": s.asks(path), "documents": documents, "saved": s }))
+            }
+            "documents" => {
+                let o = self.source(&a.input.unwrap_or_default(), &held(&self.ctl).clone())?;
+                Ok(json!(o.project.as_ref().map(transfer_qda::Project::outside).unwrap_or_default()))
             }
             "write_text" => std::fs::write(&a.path, a.text).map(|()| Value::Null).map_err(|e| Error::io("The details could not be saved", e)),
             "progress" => Ok(json!({ "permille": held(&self.ctl).permille(), "doing": *held(&self.doing) })),

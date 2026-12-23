@@ -79,6 +79,10 @@ fn transport_files_both_versions() {
             assert_eq!(sas::members_of(&out.main).unwrap(), ["STUDY"]);
             let s = String::from_utf8(out.beside[0].1.clone()).unwrap();
             assert!(s.contains("proc format;") && s.contains(".A = 'Refused'"), "{s}");
+            // SAS would run a % or & between double quotes, so the file's name goes between single ones.
+            let odd = sas::write_xpt(&p, &WriteOptions { stem: "it's %sysfunc(today()) &x".into(), ..o }).unwrap();
+            let s = String::from_utf8(odd.beside[0].1.clone()).unwrap();
+            assert!(s.contains(r"'C:\your folder\it''s %sysfunc(today()) &x.xpt'") && !s.contains('"'), "{s}");
         }
     }
 }

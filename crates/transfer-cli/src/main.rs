@@ -42,6 +42,9 @@ enum What {
         /// Replace a file that is already there
         #[arg(long)]
         overwrite: bool,
+        /// Agree to what a saved transfer from someone else must ask for: other folders, networks and outside documents
+        #[arg(long)]
+        trust: bool,
         /// Save the details as a text file
         #[arg(long, value_name = "FILE")]
         report: Option<PathBuf>,
@@ -254,7 +257,17 @@ fn run(cli: Cli) -> Result<i32> {
             keep_report(o.report.as_ref(), &transfer::report(&src, &t, &c.size, &c.findings, None))?;
             Ok(if c.questions.is_empty() { transfer::exit_code(&c.findings) } else { 3 })
         }
-        What::Run { file, overwrite, report } => one(&saved::Saved::load(&file)?, overwrite, report.as_ref()),
+        What::Run { file, overwrite, trust, report } => {
+            let s = saved::Saved::load(&file)?;
+            let mut asks = s.asks(&file);
+            if s.output.outside_files == Some(true) {
+                asks.push("It copies documents from this computer into the new file, if the project names them.".into());
+            }
+            if !trust && !asks.is_empty() {
+                return Err(Error::settings(format!("This saved transfer needs your agreement.\n  {}\nIf you trust it, run it again with --trust.", asks.join("\n  "))));
+            }
+            one(&s, overwrite, report.as_ref())
+        }
         What::Folder { input, to, out, o } => {
             let f = saved::word(&to)?;
             let s = o.saved(std::slice::from_ref(&input), &out.join(format!("x.{}", f.ext())), f)?;

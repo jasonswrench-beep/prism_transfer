@@ -155,8 +155,25 @@ pub fn check(src: &Opened, sel: &Selection, t: &Target) -> Result<Checked> {
     })
 }
 
+/// A new file keeps an ending of its format, so that no transfer can make a file that runs, such as a .bat of text.
+pub fn ending(out: &Path, f: Format) -> Result<()> {
+    let e = out.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+    if f.exts().contains(&e.as_str()) {
+        return Ok(());
+    }
+    let v: Vec<String> = f.exts().iter().map(|e| format!(".{e}")).collect();
+    Err(Error::settings(format!("{} cannot be the name of the new file. For {}, the name ends in {}.", file_name(out), f.name(), v.join(" or "))))
+}
+
 /// The files a transfer would replace.
 pub fn in_the_way(out: &Path, t: &Target) -> Vec<PathBuf> {
+    let mut v = names(out, t);
+    v.retain(|p| p.exists());
+    v
+}
+
+/// The new file, and the file of labels that goes with it or would be taken for its own.
+pub(crate) fn names(out: &Path, t: &Target) -> Vec<PathBuf> {
     let mut v = vec![out.to_path_buf()];
     let s = stem(out);
     match t.format {
@@ -165,7 +182,6 @@ pub fn in_the_way(out: &Path, t: &Target) -> Vec<PathBuf> {
         Format::Sas if t.write.labels_file => v.push(out.with_file_name(format!("{s}-formats.sas"))),
         _ => {}
     }
-    v.retain(|p| p.exists());
     v
 }
 
@@ -187,6 +203,7 @@ pub fn transfer(src: &Opened, sel: &Selection, t: &Target, out: &Path) -> Result
     if src.sources().any(|p| same_file(p, out)) {
         return Err(Error::settings("The new file cannot take the place of the file it is made from. Choose another name or folder."));
     }
+    ending(out, t.format)?;
     let mut t = t.clone();
     t.write.stem = stem(out);
     t.write.stamp = src.stamp;
@@ -239,7 +256,8 @@ pub fn transfer(src: &Opened, sel: &Selection, t: &Target, out: &Path) -> Result
     let main = temp(&output.main)?;
     let mut others = Vec::new();
     for (name, bytes) in &output.beside {
-        others.push((temp(bytes)?, dir.join(name)));
+        // Written as `names` writes it, or the file would be taken for an old one below and removed.
+        others.push((temp(bytes)?, out.with_file_name(name)));
     }
     let wrong = read_back(&made, main.path(), &t)?;
     if !wrong.is_empty() {

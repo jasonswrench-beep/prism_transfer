@@ -332,7 +332,7 @@ If the new file already exists, ask before replacing it, and offer a new name.
 
 ## 10. Saved transfers, folders and the command line
 
-A saved transfer is a small TOML file ending in `.prismtransfer`. Double-clicking it opens the app with the transfer ready to run. It never runs on its own, and it can never start another program.
+A saved transfer is a small TOML file ending in `.prismtransfer`. Double-clicking it opens the app with the transfer ready to run. It never runs on its own, and it can never start another program. Someone else may have made it, so it asks before it uses a network location, saves outside its own folder or takes in outside files, and before the answer nothing it names is opened. On the command line, `--trust` is the answer.
 
 ```toml
 # Prism Transfer saved transfer

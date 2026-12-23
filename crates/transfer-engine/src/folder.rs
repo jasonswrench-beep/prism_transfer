@@ -1,6 +1,7 @@
 //! Converting every file in a folder the same way. A damaged file fails alone and the rest go on.
 
-use crate::open::{file_name, stem};
+use crate::open::{catalog_for, file_name, labels_for, stem};
+use crate::transfer::names;
 use crate::{open, transfer, Done, Format, Selection, Target};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -29,6 +30,13 @@ pub fn files(dir: &Path, to: Format) -> Result<Vec<PathBuf>> {
     Ok(v)
 }
 
+/// A file's place in one form, so that two ways of writing it compare as equal. The file need not be there.
+fn place(p: &Path) -> PathBuf {
+    let dir = p.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let dir = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    PathBuf::from(dir.join(file_name(p)).to_string_lossy().to_lowercase())
+}
+
 fn v_has(dir: &Path, stem: &str) -> bool {
     ["csv", "tsv", "txt", "tab"].iter().any(|e| dir.join(format!("{stem}.{e}")).is_file())
 }
@@ -36,7 +44,9 @@ fn v_has(dir: &Path, stem: &str) -> bool {
 /// Converts each file. `each` hears about a file before it starts: its place, how many there are, and its path.
 pub fn convert(list: &[PathBuf], out: &Path, read: &ReadOptions, sel: &Selection, t: &Target, mut each: impl FnMut(usize, usize, &Path)) -> Result<Vec<Item>> {
     std::fs::create_dir_all(out).map_err(|e| Error::io(&format!("The folder {} could not be made", out.display()), e))?;
-    let mut used = HashSet::new();
+    // No new file takes the name of a file still to be read, or of the labels that belong to one. Nor do two new files
+    // share a labels file. This holds even when the person agreed to replace files.
+    let mut used: HashSet<PathBuf> = list.iter().flat_map(|p| [Some(p.clone()), labels_for(p), catalog_for(p)]).flatten().map(|p| place(&p)).collect();
     let mut items = Vec::new();
     for (k, path) in list.iter().enumerate() {
         if read.ctl.check().is_err() {
@@ -45,8 +55,12 @@ pub fn convert(list: &[PathBuf], out: &Path, read: &ReadOptions, sel: &Selection
         each(k, list.len(), path);
         // Two files may differ only in their ending, as wave1.sav and wave1.csv do.
         let base = stem(path);
-        let name = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base}_{n}") }).find(|n| used.insert(n.to_lowercase())).expect("an unused name");
-        let to = out.join(format!("{name}.{}", t.format.ext()));
+        let mut tries = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base}_{n}") }).map(|n| out.join(format!("{n}.{}", t.format.ext())));
+        let (to, taken) = tries.find_map(|to| {
+            let v: Vec<PathBuf> = names(&to, t).iter().map(|p| place(p)).collect();
+            v.iter().all(|p| !used.contains(p)).then_some((to, v))
+        }).expect("an unused name");
+        used.extend(taken);
         let result = open(path, None, read).and_then(|src| transfer(&src, sel, t, &to));
         items.push(Item { path: path.clone(), result });
     }

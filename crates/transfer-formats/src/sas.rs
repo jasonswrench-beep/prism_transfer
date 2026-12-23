@@ -653,10 +653,12 @@ fn formats_file(ds: &Dataset, member: &str, o: &WriteOptions) -> Option<String> 
             attach.push_str(&format!("  format {} {d}{f}.;\r\n", c.var.name));
         }
     }
+    // Between single quotes SAS runs nothing. Between double quotes a % or & in the file's name would be a command.
+    let file = q(&format!("C:\\your folder\\{}.xpt", o.stem));
     let load = if o.xpt_version == 5 {
-        format!("libname prism xport \"C:\\your folder\\{}.xpt\";\r\n\r\nproc copy in=prism out=work;\r\nrun;\r\n", o.stem)
+        format!("libname prism xport {file};\r\n\r\nproc copy in=prism out=work;\r\nrun;\r\n")
     } else {
-        format!("%xpt2loc(libref=work, filespec=\"C:\\your folder\\{}.xpt\");\r\n", o.stem)
+        format!("%xpt2loc(libref=work, filespec={file});\r\n")
     };
     s.push_str(&format!("run;\r\n\r\n{load}\r\ndata work.{member};\r\n  set work.{member};\r\n{attach}run;\r\n"));
     Some(s)

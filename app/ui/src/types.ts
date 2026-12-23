@@ -81,6 +81,13 @@ export interface Input {
   delimiter?: string;
   catalog?: boolean;
 }
+/** A saved transfer as it was read, with what the person should agree to before anything it names is opened. */
+export interface Loaded {
+  saved: Saved;
+  asks: string[];
+  /** It would copy documents that a project names on this computer. */
+  documents: boolean;
+}
 /** A saved transfer, which is also everything the window has set (crates/transfer-engine/src/saved.rs). */
 export interface Saved {
   version: 1;

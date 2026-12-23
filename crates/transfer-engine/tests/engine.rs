@@ -170,3 +170,49 @@ fn ten_thousand_variables() {
         }
     });
 }
+
+#[test]
+fn a_folder_never_replaces_an_original_or_shares_a_labels_file() {
+    let d = tempfile::tempdir().unwrap();
+    let all = |to: Format, out: &Path| {
+        let mut t = Target::new(to);
+        t.overwrite = true;
+        folder::convert(&folder::files(d.path(), to).unwrap(), out, &ReadOptions::default(), &Selection::default(), &t, |_, _, _| ()).unwrap()
+    };
+    // a.csv becomes SPSS data in the folder where a.sav, not yet read, already is.
+    let labelled = |cases: usize| {
+        let mut c = Column::num("q", vec![1.0; cases]);
+        c.var.label = format!("Asked of {cases}");
+        Opened::of(&d.path().join("none"), Format::Spss, Dataset::new("x", vec![c]))
+    };
+    let sav = Target::new(Format::Spss);
+    transfer(&labelled(5), &Selection::default(), &sav, &d.path().join("a.sav")).unwrap();
+    put(d.path(), "a.csv", WAVE.as_bytes());
+    let before = std::fs::read(d.path().join("a.sav")).unwrap();
+    // The same folder written another way is still the same folder.
+    for out in [d.path().to_path_buf(), d.path().join("."), std::path::PathBuf::from(d.path().to_string_lossy().to_uppercase())] {
+        let items = all(Format::Spss, &out);
+        assert!(items.iter().all(|i| i.result.is_ok()));
+        assert_eq!(std::fs::read(d.path().join("a.sav")).unwrap(), before);
+        assert_eq!(std::fs::read(d.path().join("a.csv")).unwrap(), WAVE.as_bytes());
+    }
+    // x-labels.sav and x.sav would both like to write x-labels.csv.
+    let d2 = d.path().join("two");
+    std::fs::create_dir(&d2).unwrap();
+    transfer(&labelled(3), &Selection::default(), &sav, &d2.join("x.sav")).unwrap();
+    transfer(&labelled(4), &Selection::default(), &sav, &d2.join("x-labels.sav")).unwrap();
+    let mut t = Target::new(Format::Csv);
+    t.overwrite = true;
+    let out = d2.join("out");
+    let items = folder::convert(&folder::files(&d2, Format::Csv).unwrap(), &out, &ReadOptions::default(), &Selection::default(), &t, |_, _, _| ()).unwrap();
+    let mut made: Vec<_> = items.iter().flat_map(|i| i.result.as_ref().unwrap().beside.iter().chain([&i.result.as_ref().unwrap().path])).map(|p| open::file_name(p)).collect();
+    made.sort();
+    let n = made.len();
+    made.dedup();
+    assert_eq!((n, made.len(), listing(&out).len()), (4, 4, 4), "{made:?}");
+    for i in &items {
+        let cases = if open::file_name(&i.path) == "x.sav" { 3 } else { 4 };
+        let back = read(&i.result.as_ref().unwrap().path);
+        assert_eq!((back.data.columns[0].nums().unwrap().len(), back.data.columns[0].var.label.as_str()), (cases, format!("Asked of {cases}").as_str()));
+    }
+}

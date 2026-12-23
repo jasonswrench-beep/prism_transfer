@@ -471,6 +471,8 @@ fn outside_files_come_in_only_when_agreed() {
     );
     let mut p = Project::read(&package(&[("project.qde", x.as_bytes())])).unwrap();
     p.folder = d.path().canonicalize().unwrap().to_string_lossy().trim_start_matches(r"\\?\").into();
+    // The person is shown the files that would come in, and only those.
+    assert_eq!(p.outside(), [p.folder.join("ride one.mp3")]);
     let (no, found) = p.prepare(false);
     assert!(no.files.is_empty());
     assert_eq!(has(&found, Kind::Kept, "were not opened"), 4);

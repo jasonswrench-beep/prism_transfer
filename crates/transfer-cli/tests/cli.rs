@@ -34,6 +34,21 @@ fn every_command_and_its_exit_code() {
     let first = std::fs::read(p.join("t.qdpx")).unwrap();
     assert_eq!(run(p, &["run", "t.prismtransfer", "--overwrite"]).0, 0);
     assert_eq!(std::fs::read(p.join("t.qdpx")).unwrap(), first);
+    // Replacing by a name without a folder keeps the labels file that goes with the new file.
+    std::fs::write(p.join("l.csv"), "q\n1\n").unwrap();
+    std::fs::write(p.join("l-labels.csv"), "variable,kind,value,label\nq,variable label,,Asked\nq,value label,1,Yes\n").unwrap();
+    for _ in 0..2 {
+        for (to, beside) in [("m.xpt", "m-formats.sas"), ("m.csv", "m-labels.csv")] {
+            let (code, said) = run(p, &["convert", "l.csv", to, "--overwrite"]);
+            assert!(code < 3 && said.contains(beside) && p.join(beside).exists(), "{said}");
+        }
+    }
+    // A saved transfer that writes outside its own folder needs agreement here too.
+    std::fs::create_dir(p.join("in")).unwrap();
+    std::fs::write(p.join("in/s.prismtransfer"), "version = 1\n[input]\nfile = '../a.csv'\n[output]\nfile = '../far.sav'\n").unwrap();
+    let (code, said) = run(p, &["run", "in/s.prismtransfer"]);
+    assert!(code == 3 && said.contains("outside its own folder") && !p.join("far.sav").exists(), "{said}");
+    assert_eq!(run(p, &["run", "in/s.prismtransfer", "--trust"]).0, 0);
     std::fs::write(p.join("codes.csv"), "Thing,Under\nCost,Barriers\nSafety,Barriers\n").unwrap();
     let (code, said) = run(p, &["convert", "codes.csv", "codes.qdc", "--columns", "code=Thing,parent=Under"]);
     assert!(code == 1 && said.contains("3 codes transferred"), "{said}");

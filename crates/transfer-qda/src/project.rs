@@ -240,17 +240,39 @@ impl Project {
         n
     }
 
+    /// The folder from which the project names its outside files.
+    fn base(&self) -> PathBuf {
+        self.root.attr("basePath").and_then(local).filter(|p| on_this_computer(p)).unwrap_or_else(|| self.folder.clone())
+    }
+
+    /// The files of this computer that would be copied into the package if the person agrees.
+    pub fn outside(&self) -> Vec<PathBuf> {
+        let base = self.base();
+        let mut out = Vec::new();
+        self.root.each(&mut |n| {
+            for p in PATHS.iter().filter_map(|a| taken(n, a, &base)) {
+                // Without any "..", so the person sees where the file really is.
+                let p = std::path::absolute(&p).unwrap_or(p);
+                if !out.contains(&p) {
+                    out.push(p);
+                }
+            }
+        });
+        out
+    }
+
     /// The files outside the package that the project points to, and what happens to them.
     fn bring(&mut self, agreed: bool) -> Vec<Finding> {
-        let base = self.root.attr("basePath").and_then(local).filter(|p| on_this_computer(p)).unwrap_or_else(|| self.folder.clone());
+        let base = self.base();
         let Project { root, files, .. } = self;
         let mut out = Vec::new();
         let mut left = 0;
         root.each_mut(&mut |n| {
-            for a in ["path", "plainTextPath", "richTextPath"] {
-                let Some(p) = n.attr(a).filter(|p| !p.trim().is_empty() && stored(p).is_none()).map(str::to_string) else { continue };
-                let there = [Some(p.as_str()), n.attr("currentPath").filter(|_| a == "path")].into_iter().flatten().filter_map(|p| outside_path(p, &base)).find(|p| agreed && may_take(p));
-                match there.and_then(|f| Some((std::fs::read(&f).ok()?, f))) {
+            for a in PATHS {
+                if !points_out(n, a) {
+                    continue;
+                }
+                match Some(()).filter(|()| agreed).and_then(|()| taken(n, a, &base)).and_then(|f| Some((std::fs::read(&f).ok()?, f))) {
                     Some((b, f)) => {
                         let shown = crate::xml::clean(&f.file_name().unwrap_or_default().to_string_lossy());
                         let e = f.extension().unwrap_or_default().to_string_lossy().to_lowercase();
@@ -299,6 +321,20 @@ impl Project {
         out.extend(got.notes.into_iter().filter(|n| n.kind != Kind::Kept && n.topic != Topic::Text).map(|n| n.what));
         Ok(out)
     }
+}
+
+/// The attributes that name a file.
+const PATHS: [&str; 3] = ["path", "plainTextPath", "richTextPath"];
+
+/// Whether this attribute names a file outside the package.
+fn points_out(n: &Node, a: &str) -> bool {
+    n.attr(a).is_some_and(|p| !p.trim().is_empty() && stored(p).is_none())
+}
+
+/// The file outside the package that this attribute names, when it is there and of a kind that may be taken in.
+fn taken(n: &Node, a: &str, base: &Path) -> Option<PathBuf> {
+    let also = n.attr("currentPath").filter(|_| a == "path");
+    [n.attr(a).filter(|_| points_out(n, a))?].into_iter().chain(also).filter_map(|p| outside_path(p, base)).find(|p| may_take(p))
 }
 
 /// Some readers take the coder from the selection and not from the coding in it. A selection coded by several people
@@ -422,11 +458,32 @@ fn on_this_computer(p: &Path) -> bool {
     use std::path::{Component, Prefix};
     let Some(Component::Prefix(x)) = p.components().next() else { return false };
     let Prefix::Disk(d) = x.kind() else { return false };
-    let root = [d as u16, u16::from(b':'), u16::from(b'\\'), 0];
+    p.is_absolute() && matches!(drive(d), 2 | 3 | 5 | 6)
+}
+
+/// What Windows says a drive is: 2 removable, 3 fixed, 4 network, 5 disc, 6 memory. It does not ask the network.
+#[cfg(windows)]
+fn drive(letter: u8) -> u32 {
+    let root = [u16::from(letter), u16::from(b':'), u16::from(b'\\'), 0];
     // SAFETY: the argument is a pointer to a string that ends in 0 and outlives the call.
-    let kind = unsafe { windows_sys::Win32::Storage::FileSystem::GetDriveTypeW(root.as_ptr()) };
-    // 2 removable, 3 fixed, 5 disc, 6 memory; 4 is a network drive.
-    p.is_absolute() && matches!(kind, 2 | 3 | 5 | 6)
+    unsafe { windows_sys::Win32::Storage::FileSystem::GetDriveTypeW(root.as_ptr()) }
+}
+
+/// Whether using this whole path would connect to another computer. The path is only looked at, never opened.
+#[cfg(windows)]
+pub fn on_a_network(p: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    let Some(Component::Prefix(x)) = p.components().next() else { return false };
+    match x.kind() {
+        Prefix::Disk(d) | Prefix::VerbatimDisk(d) => drive(d) == 4,
+        // Shares, and the device names that can lead to one.
+        _ => true,
+    }
+}
+
+#[cfg(not(windows))]
+pub fn on_a_network(_: &Path) -> bool {
+    false
 }
 
 #[cfg(not(windows))]

@@ -16,6 +16,7 @@ Everything else is in `docs/VALIDATION-REPORT.md`. Use invented files only. The 
 
 1. Choose `example-study.sav` and a format. Open **More options**, then **Saved transfers**, and save it to the desktop.
 2. Close the program and double-click the saved file. The window should open ready, and wait for you.
+3. In **Saved transfers**, save it once more, this time to your Documents folder. Move that file to the desktop, close the program, and double-click it. The window should ask before it saves outside the desktop.
 
 ## 3. Screen reader and keyboard
 

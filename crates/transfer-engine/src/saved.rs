@@ -172,9 +172,30 @@ impl Saved {
         }
         let dir = std::path::absolute(path).ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
         for f in [&mut t.input.file, &mut t.output.file].into_iter().chain(&mut t.input.more) {
-            *f = dir.join(&*f).to_string_lossy().into_owned();
+            // Without the ".." a path may hold, so the window shows the place it really is.
+            let p = dir.join(&*f);
+            *f = std::path::absolute(&p).unwrap_or(p).to_string_lossy().into_owned();
         }
+        crate::transfer::ending(Path::new(&t.output.file), t.target()?.format)?;
         Ok(t)
+    }
+
+    /// What a saved transfer read from `path` would do that the person should agree to first, since someone else may
+    /// have made it. Nothing it names has been opened or looked for yet, because looking on a network connects to it.
+    pub fn asks(&self, path: &Path) -> Vec<String> {
+        let home = std::path::absolute(path).ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
+        let far = |p: &Path| transfer_qda::project::on_a_network(p) && !same_root(p, &home);
+        let mut v = Vec::new();
+        for f in std::iter::once(&self.input.file).chain(&self.input.more).filter(|f| far(Path::new(f))) {
+            v.push(format!("It reads a file on another computer, and opening it connects to that computer: {f}"));
+        }
+        let out = Path::new(&self.output.file);
+        if far(out) {
+            v.push(format!("It saves the new file on another computer: {}", out.display()));
+        } else if !inside(out, &home) {
+            v.push(format!("It saves the new file outside its own folder: {}", out.display()));
+        }
+        v
     }
 
     /// Writes the file, with paths given from its own folder when they can be.
@@ -239,6 +260,21 @@ pub fn word(f: &str) -> Result<Format> {
         let all: Vec<String> = Format::ALL.iter().map(|f| f.id().to_string()).collect();
         Error::settings(format!("\"{f}\" is not a format this program knows. The formats are {}.", all.join(", ")))
     })
+}
+
+fn alike(a: &Component, b: &Component) -> bool {
+    a.as_os_str().eq_ignore_ascii_case(b.as_os_str())
+}
+
+/// Whether two whole paths are on the same drive or the same share.
+fn same_root(a: &Path, b: &Path) -> bool {
+    matches!((a.components().next(), b.components().next()), (Some(x), Some(y)) if alike(&x, &y))
+}
+
+/// Whether a whole path is in a folder or in a folder under it.
+fn inside(p: &Path, dir: &Path) -> bool {
+    let mut c = p.components();
+    dir.components().all(|d| c.next().is_some_and(|x| alike(&x, &d))) && !c.any(|x| x == Component::ParentDir)
 }
 
 /// A path as seen from a folder, or the whole path when they share no root.
