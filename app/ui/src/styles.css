@@ -187,10 +187,12 @@ td { max-width: 18rem; overflow-wrap: anywhere; }
 .plain { list-style: none; padding: 0; }
 
 dialog { border: 1px solid var(--control); border-radius: 10px; background: var(--panel); color: var(--text); padding: 1.1rem 1.2rem; max-width: 30rem; width: calc(100vw - 2rem); }
+/* Centred from its own middle. With the browser's own centring, a Mac stretches the box to the height of the window. */
+dialog:modal { inset: 50% auto auto 50%; margin: 0; transform: translate(-50%, -50%); }
 dialog::backdrop { background: rgb(11 15 43 / 0.55); }
-dialog[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
+dialog[open] { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
 .asked { margin: 0; padding-left: 1.2rem; max-height: 40vh; overflow: auto; overflow-wrap: anywhere; }
-dialog.wide { max-width: 58rem; height: calc(100vh - 2rem); max-height: 46rem; grid-template-rows: auto minmax(0, 1fr) auto; }
+dialog.wide { align-content: stretch; max-width: 58rem; height: calc(100vh - 2rem); max-height: 46rem; grid-template-rows: auto minmax(0, 1fr) auto; }
 .help { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1rem; min-height: 0; }
 .help nav { overflow: auto; display: grid; align-content: start; gap: 2px; padding: 3px; }
 .page { border: none; text-align: left; }
