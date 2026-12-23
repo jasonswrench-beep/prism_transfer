@@ -1,6 +1,6 @@
 //! Converting every file in a folder the same way. A damaged file fails alone and the rest go on.
 
-use crate::open::{catalog_for, file_name, labels_for, stem};
+use crate::open::{catalog_for, file_name, labels_for, program_for, stem};
 use crate::transfer::names;
 use crate::{open, transfer, Done, Format, Selection, Target};
 use std::collections::HashSet;
@@ -32,6 +32,10 @@ pub fn files(dir: &Path, to: Format) -> Result<Vec<PathBuf>> {
 
 /// A file's place in one form, so that two ways of writing it compare as equal. The file need not be there.
 fn place(p: &Path) -> PathBuf {
+    // One that is there may be written with a short name, as LONGFI~1.SAV is.
+    if let Ok(p) = std::fs::canonicalize(p) {
+        return PathBuf::from(p.to_string_lossy().to_lowercase());
+    }
     let dir = p.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let dir = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
     PathBuf::from(dir.join(file_name(p)).to_string_lossy().to_lowercase())
@@ -46,7 +50,7 @@ pub fn convert(list: &[PathBuf], out: &Path, read: &ReadOptions, sel: &Selection
     std::fs::create_dir_all(out).map_err(|e| Error::io(&format!("The folder {} could not be made", out.display()), e))?;
     // No new file takes the name of a file still to be read, or of the labels that belong to one. Nor do two new files
     // share a labels file. This holds even when the person agreed to replace files.
-    let mut used: HashSet<PathBuf> = list.iter().flat_map(|p| [Some(p.clone()), labels_for(p), catalog_for(p)]).flatten().map(|p| place(&p)).collect();
+    let mut used: HashSet<PathBuf> = list.iter().flat_map(|p| [Some(p.clone()), labels_for(p), catalog_for(p), program_for(p)]).flatten().map(|p| place(&p)).collect();
     let mut items = Vec::new();
     for (k, path) in list.iter().enumerate() {
         if read.ctl.check().is_err() {

@@ -173,8 +173,12 @@ impl Saved {
         let dir = std::path::absolute(path).ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_default();
         for f in [&mut t.input.file, &mut t.output.file].into_iter().chain(&mut t.input.more) {
             // Without the ".." a path may hold, so the window shows the place it really is.
+            // A path with a hidden character in it is refused: Windows would stop reading the name there.
+            if f.chars().any(char::is_control) {
+                return Err(Error::settings("This saved transfer names a file in a way Windows does not allow."));
+            }
             let p = dir.join(&*f);
-            *f = std::path::absolute(&p).unwrap_or(p).to_string_lossy().into_owned();
+            *f = std::path::absolute(&p).map_err(|e| Error::io(&format!("{} is not a usable place", p.display()), e))?.to_string_lossy().into_owned();
         }
         crate::transfer::ending(Path::new(&t.output.file), t.target()?.format)?;
         Ok(t)

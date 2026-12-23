@@ -91,9 +91,20 @@ fn a_saved_transfer_cannot_make_a_program() {
         assert!(e.message.contains("cannot be the name of the new file"), "{name}: {e}");
         // Nor by any other route.
         let t = saved(&d.path().join("down/a.csv"), "csv", &d.path().join(name));
+        assert!(Session::default().call("check", json!({ "saved": t })).is_err(), "{name}");
+        let t = saved(&d.path().join("down/a.csv"), "csv", &d.path().join(name));
         assert!(Session::default().call("transfer", json!({ "saved": t })).is_err(), "{name}");
         assert!(!d.path().join(name).exists());
     }
+    // Windows stops reading a name at a zero, and a colon names a part inside another file.
+    for name in ["y.bat\0.csv", "y.bat\u{1}.csv", "y.bat:z.csv"] {
+        let quoted = serde_json::to_string(name).unwrap();
+        assert!(loaded(&d.path().join("down"), "file = 'a.csv'", &format!("file = {quoted}\nformat = 'csv'")).is_err(), "{name:?}");
+        let t = saved(&d.path().join("down/a.csv"), "csv", &d.path().join("down").join(name));
+        let e = Session::default().call("transfer", json!({ "saved": t })).unwrap_err();
+        assert!(e.message.contains("a character that names of files cannot have"), "{e}");
+    }
+    assert!(!d.path().join("down/y.bat").exists());
 }
 
 #[test]

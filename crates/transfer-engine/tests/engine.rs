@@ -196,6 +196,16 @@ fn a_folder_never_replaces_an_original_or_shares_a_labels_file() {
         assert_eq!(std::fs::read(d.path().join("a.sav")).unwrap(), before);
         assert_eq!(std::fs::read(d.path().join("a.csv")).unwrap(), WAVE.as_bytes());
     }
+    // The SAS labels program beside an original stays as it is.
+    let d3 = d.path().join("three");
+    std::fs::create_dir(&d3).unwrap();
+    transfer(&labelled(2), &Selection::default(), &Target::new(Format::Sas), &d3.join("m.xport")).unwrap();
+    std::fs::write(d3.join("m-formats.sas"), "mine").unwrap();
+    let mut t = Target::new(Format::Sas);
+    t.overwrite = true;
+    folder::convert(&folder::files(&d3, Format::Sas).unwrap(), &d3, &ReadOptions::default(), &Selection::default(), &t, |_, _, _| ()).unwrap();
+    assert_eq!(std::fs::read(d3.join("m-formats.sas")).unwrap(), b"mine");
+    assert!(d3.join("m_2.xpt").exists());
     // x-labels.sav and x.sav would both like to write x-labels.csv.
     let d2 = d.path().join("two");
     std::fs::create_dir(&d2).unwrap();

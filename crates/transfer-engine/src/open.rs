@@ -141,6 +141,11 @@ pub fn labels_for(path: &Path) -> Option<PathBuf> {
     beside(path, &format!("{}-labels.csv", stem(path)))
 }
 
+/// The SAS labels program that belongs to a file, if one is beside it.
+pub fn program_for(path: &Path) -> Option<PathBuf> {
+    beside(path, &format!("{}-formats.sas", stem(path)))
+}
+
 pub fn open(path: &Path, forced: Option<Format>, o: &ReadOptions) -> Result<Opened> {
     let b = load(path)?;
     let format = match forced {

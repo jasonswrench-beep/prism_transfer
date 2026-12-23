@@ -157,6 +157,13 @@ pub fn check(src: &Opened, sel: &Selection, t: &Target) -> Result<Checked> {
 
 /// A new file keeps an ending of its format, so that no transfer can make a file that runs, such as a .bat of text.
 pub fn ending(out: &Path, f: Format) -> Result<()> {
+    // Windows stops reading a name at a hidden zero, so "x.bat", zero, ".csv" would make x.bat. A colon names a part
+    // inside another file.
+    let name = file_name(out);
+    if out.to_string_lossy().chars().any(char::is_control) || (cfg!(windows) && name.contains([':', '*', '?', '"', '<', '>', '|'])) {
+        let shown: String = name.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+        return Err(Error::settings(format!("{shown} cannot be the name of the new file. It holds a character that names of files cannot have.")));
+    }
     let e = out.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
     if f.exts().contains(&e.as_str()) {
         return Ok(());

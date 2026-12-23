@@ -136,10 +136,12 @@ export function App() {
             if (!(await ask({ title: `Use ${base(paths[0]!)}?`, text, list: l.asks, yes: 'Use it', no: 'Cancel' }))) return;
           }
           if (!(await openAs(l.saved, true)) || !l.documents) return;
+          // The answer is for this project only, so it counts for nothing once another file is opened.
+          const me = turn.current;
           const list = await call<string[]>('documents', { input: l.saved.input });
-          if (!list.length) return;
+          if (!list.length || me !== turn.current) return;
           const text = 'This saved transfer copies these files from this computer into the new project. Anyone who gets the new project can read them.';
-          if (await ask({ title: 'Copy these files into the new project?', text, list, yes: 'Copy them', no: 'Leave them out' })) {
+          if (await ask({ title: 'Copy these files into the new project?', text, list, yes: 'Copy them', no: 'Leave them out' }) && me === turn.current) {
             setSaved((s) => s && { ...s, output: { ...s.output, outside_files: true } });
           }
         } catch (e) {

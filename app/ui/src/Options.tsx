@@ -452,8 +452,9 @@ export function Folder(props: { formats: Format[]; recent: string[]; saved: Save
     setWrong('');
     props.busy(true);
     props.used(to);
-    // The choices for the new format apply to every file. What was set for one open file does not.
-    const saved: Saved = { version: 1, input: { file: '' }, output: { ...(to === props.saved.output.format ? props.saved.output : {}), file: where, format: to }, choices: props.saved.choices };
+    // The choices for the new format apply to every file. What was set for one open file does not, and neither does a
+    // yes to copying the documents that one project names.
+    const saved: Saved = { version: 1, input: { file: '' }, output: { ...(to === props.saved.output.format ? props.saved.output : {}), outside_files: undefined, file: where, format: to }, choices: props.saved.choices };
     call<FolderDone>('folder', { path: dir, saved, overwrite: over })
       .then(setDone, (e) => setWrong(problem(e).message))
       .finally(() => {

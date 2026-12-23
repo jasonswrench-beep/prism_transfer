@@ -152,6 +152,9 @@ impl Session {
         let mut t = s.target()?;
         t.write.ctl = ctl;
         let out = Path::new(&s.output.file);
+        if !s.output.file.is_empty() {
+            crate::transfer::ending(out, t.format)?;
+        }
         t.write.stem = stem(out);
         let c = check(&src, &s.selection(), &t)?;
         Ok(json!({
