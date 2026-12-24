@@ -3,7 +3,7 @@
 use crate::schema::{self, SOURCES, TEXTS};
 use crate::xml::{self, Node};
 use crate::{fixes, guid, ORIGIN};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 use transfer_model::finding::plural;
@@ -124,13 +124,20 @@ impl Project {
     }
 
     /// "3 documents, 12 codes and 40 codings", or "2 documents and 4 cases" before anything is coded. The code a
-    /// new project starts with does not count.
+    /// new project starts with does not count, and neither do codes that only hold the text of a case.
     pub fn size(&self) -> String {
+        let cases = self.case_ids();
+        let (mut codes, mut codings) = (0u64, 0u64);
+        self.root.each(&mut |x| match x.name.as_str() {
+            "Code" => codes += u64::from(!cases.contains(&schema::key(x.id()))),
+            "Coding" => codings += u64::from(!x.one("CodeRef").is_some_and(|r| cases.contains(&schema::key(r.target())))),
+            _ => {}
+        });
         let n = |k: &str| self.root.count(k) as u64;
-        if n("Code") <= 1 && n("Coding") == 0 && n("Case") > 0 {
+        if codes <= 1 && codings == 0 && n("Case") > 0 {
             return format!("{} and {}", plural(self.sources().len() as u64, "document", "documents"), plural(n("Case"), "case", "cases"));
         }
-        format!("{}, {} and {}", plural(self.sources().len() as u64, "document", "documents"), plural(n("Code"), "code", "codes"), plural(n("Coding"), "coding", "codings"))
+        format!("{}, {} and {}", plural(self.sources().len() as u64, "document", "documents"), plural(codes, "code", "codes"), plural(codings, "coding", "codings"))
     }
 
     /// The project as it will be written, and what that changes.
@@ -167,6 +174,59 @@ impl Project {
         out.extend(schema::tidy(&mut p.root));
         out.extend(fix("The project had no codes, and some programs cannot open one like that. It now has a code named \"New code\", which you can rename or delete", usize::from(p.first_code())));
         (p, out)
+    }
+
+    fn case_ids(&self) -> HashSet<String> {
+        self.root.one("Cases").map_or(HashSet::new(), |c| c.all("Case").map(|c| schema::key(c.id())).collect())
+    }
+
+    /// Writes what each case holds a second time, as codings of a code with the identifier of the case. NVivo takes the
+    /// text of a case from there and from nowhere else. Returns how many cases have such a code now.
+    pub fn case_codes(&mut self) -> usize {
+        let mut held: HashMap<String, Vec<String>> = HashMap::new();
+        let mut codes = Vec::new();
+        for c in self.root.one("Cases").map(|c| c.all("Case")).into_iter().flatten() {
+            let to: Vec<String> = c.kids.iter().filter(|k| k.name == "SourceRef" || k.name == "SelectionRef").map(|r| schema::key(r.target())).collect();
+            if to.is_empty() {
+                continue;
+            }
+            for t in to {
+                let of = held.entry(t).or_default();
+                if !of.iter().any(|g| g == c.id()) {
+                    of.push(c.id().into());
+                }
+            }
+            codes.push(Node::new("Code").with("guid", c.id()).with("name", c.attr("name").unwrap_or("")).with("isCodable", "true"));
+        }
+        let n = codes.len();
+        if n == 0 {
+            return 0;
+        }
+        self.root.each_mut(&mut |x| {
+            if !is_source(x) && !schema::SELECTIONS.contains(&x.name.as_str()) {
+                return;
+            }
+            let id = x.id().to_string();
+            for case in held.get(&schema::key(&id)).into_iter().flatten() {
+                let there = x.all("Coding").any(|c| c.one("CodeRef").is_some_and(|r| schema::key(r.target()) == schema::key(case)));
+                if !there {
+                    x.kids.push(Node::new("Coding").with("guid", guid(&["case text", &id, case])).holding([Node::to("CodeRef", case)]));
+                }
+            }
+        });
+        let mut known = HashSet::new();
+        self.root.each(&mut |x| {
+            if x.name == "Code" {
+                known.insert(schema::key(x.id()));
+            }
+        });
+        codes.retain(|c| !known.contains(&schema::key(c.id())));
+        match self.root.one_mut("CodeBook").and_then(|b| b.one_mut("Codes")) {
+            Some(list) => list.kids.extend(codes),
+            None => self.root.kids.push(Node::new("CodeBook").holding([Node::new("Codes").holding(codes)])),
+        }
+        schema::tidy(&mut self.root);
+        n
     }
 
     /// Gives a project without codes one to start with. The standard does not allow an empty list of codes, and QDA

@@ -21,6 +21,7 @@ A code's count holds its own codings, and not those of the codes under it. A cas
 
 - A project without codes gets one, named "New code", because some programs cannot open a project without any. Rename it or delete it.
 - In NVivo, tick "Import code colors" when you open the project, or the colors stay behind.
-- NVivo and QualCoder take the names of the cases, but not which passages belong to them. MAXQDA leaves the cases out. Texts, codes and codings arrive in all three.
+- NVivo takes the names of the cases, but not which passages belong to them. To give it both, open **More options**, then **Format settings**, and tick "For NVivo: write each case as a code too". Leave it off for other programs, which would show each case in the list of codes.
+- QualCoder takes the names of the cases only, and MAXQDA leaves the cases out. Texts, codes and codings arrive in all three.
 - Some projects point to recordings outside the file. They stay outside unless you choose to take them in, under Format settings. A saved transfer that takes them in shows you their names and asks each time.
 - Project files that only one program can open are not read. In that program, export the project as REFI-QDA.

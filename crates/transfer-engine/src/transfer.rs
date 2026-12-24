@@ -20,11 +20,13 @@ pub struct Target {
     pub columns: Columns,
     /// Take in the files a project points to outside its package.
     pub outside: bool,
+    /// Write each case of a project as a code too, for NVivo.
+    pub case_codes: bool,
 }
 
 impl Target {
     pub fn new(format: Format) -> Self {
-        Target { format, write: WriteOptions::default(), overwrite: false, columns: Columns::default(), outside: false }
+        Target { format, write: WriteOptions::default(), overwrite: false, columns: Columns::default(), outside: false, case_codes: false }
     }
 }
 
@@ -86,7 +88,9 @@ fn qualitative(src: &Opened, sel: &Selection, t: &Target) -> Result<Option<(Made
     Ok(Some(match (t.format, &src.project, &src.codebook) {
         (Format::Qdpx, Some(p), _) => {
             whole("project")?;
-            let (p, f) = p.prepare(t.outside);
+            let (mut p, mut f) = p.prepare(t.outside);
+            let n = if t.case_codes { p.case_codes() } else { 0 };
+            f.extend((n > 0).then(|| Finding::kept(Topic::Cases, "Cases that are codes as well, so that NVivo keeps their text. Other programs show them in the list of codes", n)));
             (Made::Project(p), f)
         }
         (Format::Qdc, _, Some(c)) => {

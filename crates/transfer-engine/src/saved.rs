@@ -80,6 +80,9 @@ pub struct Out {
     /// Take in the files a project points to outside its package.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub outside_files: Option<bool>,
+    /// Write each case of a project as a code too, for NVivo.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub case_codes: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -251,6 +254,7 @@ impl Saved {
         let c = self.codebook.clone();
         t.columns = crate::Columns { code: c.code, parent: c.parent, definition: c.definition, color: c.color };
         t.outside = o.outside_files.unwrap_or(false);
+        t.case_codes = o.case_codes.unwrap_or(false);
         t.write.labels_file = o.labels_file.unwrap_or(true);
         Ok(t)
     }

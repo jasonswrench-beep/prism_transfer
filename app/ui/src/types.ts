@@ -94,7 +94,7 @@ export interface Loaded {
 export interface Saved {
   version: 1;
   input: Input;
-  output: { file: string; format?: string; delimiter?: string; xpt_version?: number; labels_file?: boolean; outside_files?: boolean };
+  output: { file: string; format?: string; delimiter?: string; xpt_version?: number; labels_file?: boolean; outside_files?: boolean; case_codes?: boolean };
   variables?: { keep?: string[]; drop?: string[]; rename?: Record<string, string> };
   cases?: { where?: string; sample?: number | string; seed?: number };
   codebook?: Book;

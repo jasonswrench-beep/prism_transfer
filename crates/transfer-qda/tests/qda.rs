@@ -260,6 +260,32 @@ fn a_case_from_nvivo_has_its_text() {
     assert_eq!((whole.root.count("Code"), whole.root.count("Coding")), (4, 5));
 }
 
+/// The other way: what a case holds is written as NVivo writes it, and the table stays the same.
+#[test]
+fn cases_as_codes_for_nvivo() {
+    let (b, _) = qualcoder();
+    let before = Project::read(&b).unwrap().prepare(false).0;
+    let mut p = before.clone();
+    // P1 holds a document, P2 a selection, and Nobody nothing.
+    assert_eq!(p.case_codes(), 2);
+    assert_eq!((p.root.count("Code"), p.root.count("Coding")), (before.root.count("Code") + 2, before.root.count("Coding") + 2));
+    assert_eq!(p.size(), before.size());
+    let out = p.write().unwrap();
+    assert_eq!(p.verify(&out).unwrap(), Vec::<String>::new());
+    let cells = |p: &Project| cases::table(p, "x").unwrap().columns.iter().map(|c| (c.var.name.clone(), (0..3).map(|r| c.cell(r)).collect::<Vec<_>>())).collect::<Vec<_>>();
+    assert_eq!(cells(&Project::read(&out).unwrap()), cells(&before));
+    // A second time adds nothing.
+    let once = p.clone();
+    assert_eq!(p.case_codes(), 2);
+    assert_eq!(p.root, once.root);
+    // Without the text on the case itself, as NVivo writes it, the table is still the same.
+    for c in p.root.one_mut("Cases").unwrap().kids.iter_mut() {
+        c.kids.retain(|k| k.name != "SourceRef" && k.name != "SelectionRef");
+    }
+    let row = |p: &Project| cells(p).into_iter().filter(|c| c.0.starts_with("code_") || c.0 == "documents").collect::<Vec<_>>();
+    assert_eq!(row(&p), row(&before));
+}
+
 /// Counts from the table against a plain count over an invented project: every case, code and place by hand.
 #[test]
 fn counts_agree_with_a_plain_count() {

@@ -99,6 +99,15 @@ fn transcripts_become_one_project() {
     let p = new.project.as_ref().unwrap();
     assert_eq!((p.sources().len(), p.root.count("Case"), p.root.count("SelectionRef")), (2, 3, 5));
     assert_eq!(new.data.n_rows, 3);
+    // For NVivo, each speaker is a code too, and the size does not count them.
+    let nv = d.path().join("nvivo.qdpx");
+    let done = go(&src, &Target { case_codes: true, ..Target::new(Format::Qdpx) }, &nv).unwrap();
+    assert_eq!(done.size, "2 documents and 3 cases");
+    assert_eq!(transfer::exit_code(&done.findings), 0);
+    let two = read(&nv);
+    let root = &two.project.as_ref().unwrap().root;
+    assert_eq!((root.count("Code"), root.count("Coding")), (4, 5));
+    std::fs::remove_file(&nv).unwrap();
     // A table among them is refused, by name.
     let c = put(d.path(), "c.csv", "a,b\n1,2\n");
     assert!(open_all(&[a, c], None, &ReadOptions::default()).unwrap_err().message.contains("c.csv is not"));

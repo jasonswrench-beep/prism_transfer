@@ -407,6 +407,11 @@ export function Settings({ info, saved, edit, formats, read }: Props & { formats
                 <input type="checkbox" checked={saved.output.outside_files === true} onChange={(e) => out({ outside_files: e.target.checked || undefined })} /> Copy files the project points to on this computer into the new file
               </label>
             )}
+            {to === 'qdpx' && (
+              <label className="check">
+                <input type="checkbox" checked={saved.output.case_codes === true} onChange={(e) => out({ case_codes: e.target.checked || undefined })} /> For NVivo: write each case as a code too, so NVivo keeps its text
+              </label>
+            )}
             {to !== 'qdpx' && to !== 'qdc' && (
               <>
                 {statistics && <Choice label="Names that do not fit" value={c.names ?? 'shorten'} set={(v) => choice({ names: v })} options={[['shorten', 'Shorten them'], ['stop', 'Stop, so I can rename them']]} />}

@@ -120,6 +120,9 @@ struct Opts {
     /// Take in the files a QDA project points to outside its package
     #[arg(long)]
     outside_files: bool,
+    /// Write each case of a QDA project as a code too, because NVivo takes the text of a case from there
+    #[arg(long)]
+    case_codes: bool,
     /// The columns of a codebook in a table, as code=Name,parent=Group,definition=Notes,color=Shade
     #[arg(long, value_delimiter = ',')]
     columns: Vec<String>,
@@ -193,6 +196,7 @@ impl Opts {
                 xpt_version: self.xpt_version,
                 labels_file: self.no_labels_file.then_some(false),
                 outside_files: self.outside_files.then_some(true),
+                case_codes: self.case_codes.then_some(true),
             },
             codebook: book,
             variables: saved::Variables { keep: self.keep.clone(), drop: self.drop.clone(), rename },
