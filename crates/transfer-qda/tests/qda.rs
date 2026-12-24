@@ -232,6 +232,34 @@ fn one_row_per_case() {
     assert_eq!(has(&d.notes, Kind::Lost, "Notes"), 1);
 }
 
+/// NVivo writes what a case holds as codings of a code with the identifier of the case, and nothing on the case itself.
+#[test]
+fn a_case_from_nvivo_has_its_text() {
+    let code = |n: u32, name: &str| format!(r#"<Code guid="{}" name="{name}" isCodable="true"/>"#, g(n));
+    let coding = |n: u32, c: u32| format!(r#"<Coding guid="{}"><CodeRef targetGUID="{}"/></Coding>"#, g(n), g(c));
+    let part = |n: u32, a: u32, b: u32, inside: String| format!(r#"<PlainTextSelection guid="{}" startPosition="{a}" endPosition="{b}">{inside}</PlainTextSelection>"#, g(n));
+    let x = format!(
+        r#"<Project xmlns="urn:QDA-XML:project:1.0" name="t" origin="NVivo for Windows 15.7"><CodeBook><Codes>{}{}{}{}</Codes></CodeBook><Cases><Case guid="{}" name="Ana"/><Case guid="{}" name="Ben"/><Case guid="{}" name="Nobody"/></Cases><Sources><TextSource guid="{}" name="one" plainTextPath="internal://one.txt">{}{}{}</TextSource><TextSource guid="{}" name="two" plainTextPath="internal://two.txt">{}{}</TextSource></Sources></Project>"#,
+        code(1, "Late"), code(31, "Ana"), code(32, "Ben"), code(33, "Nobody"), g(31), g(32), g(33),
+        g(41), part(51, 0, 10, coding(61, 31)), part(52, 2, 6, coding(62, 1)), part(53, 12, 16, coding(63, 1)),
+        g(42), coding(64, 32), part(54, 0, 4, coding(65, 1)),
+    );
+    let p = Project::read(&package(&[("project.qde", x.as_bytes()), ("sources/one.txt", b"I was late. Then not late."), ("sources/two.txt", b"Late again, I was.")])).unwrap();
+    let d = cases::table(&p, "t").unwrap();
+    let names: Vec<&str> = d.columns.iter().map(|c| c.var.name.as_str()).collect();
+    assert_eq!(names, ["case_id", "case_name", "documents", "code_1_present", "code_1_count"]);
+    let show = |n: &str| -> Vec<String> { (0..3).map(|r| d.col(n).unwrap().cell(r).unwrap_or_default()).collect() };
+    assert_eq!(show("case_name"), ["Ana", "Ben", "Nobody"]);
+    assert_eq!(show("documents"), ["1", "1", "0"]);
+    // Ana holds one of the two codings of the first document. Ben holds the whole second document.
+    assert_eq!(show("code_1_count"), ["1", "1", ""]);
+    assert_eq!(has(&d.notes, Kind::Kept, "as NVivo writes them"), 3);
+    assert!(!d.notes.iter().any(|f| f.what.contains("belong to no case")));
+    // A project stays as NVivo wrote it, so NVivo finds the text of its cases again.
+    let (whole, _) = p.prepare(false);
+    assert_eq!((whole.root.count("Code"), whole.root.count("Coding")), (4, 5));
+}
+
 /// Counts from the table against a plain count over an invented project: every case, code and place by hand.
 #[test]
 fn counts_agree_with_a_plain_count() {

@@ -25,9 +25,11 @@ Everything else is in `docs/VALIDATION-REPORT.md`. Use invented files only. The 
 3. Listen for: the name of every control, the number of formats found while you type, the note about what changes, and the result.
 4. Open each section of **More options** and the **Help** window. Esc should close Help and put you back where you were.
 
-## 4. QualCoder
+## 4. QualCoder, MAXQDA and NVivo
 
 Done once, for 0.1.4 on 2026-12-23, with QualCoder 4.0 and invented interviews. Two transcripts, and a project with 5 codes and 4 codings, came in with every text, code and coding right. A project exported from QualCoder had its codings a few letters off, and Prism Transfer put all 4 back on their words. QualCoder takes the names of the cases and not which turns belong to them, and it picks its own nearest colors. Do these steps again after a change to projects.
+
+On the same day the project with codes also went into MAXQDA 27.0.1 and NVivo 15.7 and came back out, with every text, code and coding right both times. MAXQDA opened the two transcripts as well. That was not tried in NVivo. The table made from an NVivo project had empty cells for its cases. This was put right after 0.1.4.
 
 1. In QualCoder 4.0, open a small invented project with a few codes, and export it as a REFI-QDA project.
 2. In Prism Transfer, choose that `.qdpx`, choose **QDA project** under **To**, and click **Transfer**.

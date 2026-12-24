@@ -182,11 +182,26 @@ pub fn table(p: &Project, name: &str) -> Result<Dataset> {
     let mut second = 0;
     let of_source: Vec<Vec<(String, String)>> = sources.iter().map(|s| values(s, &mut second)).collect();
     let cases: Vec<&Node> = root.one("Cases").map_or(Vec::new(), |c| c.all("Case").collect());
+    // NVivo keeps the text of a case as a code with the identifier of the case. Its codings say what the case holds.
+    let doubles: HashSet<usize> = cases.iter().filter_map(|c| by.get(&key(c.id()))).copied().collect();
+    let (text_of_cases, codings): (Vec<Coded>, Vec<Coded>) = std::mem::take(&mut f.codings).into_iter().partition(|c| doubles.contains(&c.code));
+    f.codings = codings;
+    let mut own: HashMap<usize, Vec<Coded>> = HashMap::new();
+    for c in text_of_cases {
+        own.entry(c.code).or_default().push(c);
+    }
+    notes.extend((!doubles.is_empty()).then(|| Finding::kept(Topic::Cases, "Codes that hold the text of a case, as NVivo writes them, are used as the case and not as a code", doubles.len())));
     let mut rows: Vec<Row> = Vec::new();
     let mut unused: HashSet<usize> = HashSet::new();
     for c in &cases {
-        let held: Vec<usize> = c.all("SourceRef").filter_map(|r| index.get(&key(r.target()))).copied().collect();
-        let parts: Vec<(usize, Place)> = c.all("SelectionRef").filter_map(|r| f.selections.get(&key(r.target()))).cloned().collect();
+        let mut held: Vec<usize> = c.all("SourceRef").filter_map(|r| index.get(&key(r.target()))).copied().collect();
+        let mut parts: Vec<(usize, Place)> = c.all("SelectionRef").filter_map(|r| f.selections.get(&key(r.target()))).cloned().collect();
+        for t in by.get(&key(c.id())).and_then(|i| own.get(i)).into_iter().flatten() {
+            match &t.place {
+                Place::Whole => held.push(t.source),
+                p => parts.push((t.source, p.clone())),
+            }
+        }
         let mut row = Row { id: c.id().into(), name: c.attr("name").unwrap_or("").into(), sources: held, parts, values: values(c, &mut second).into_iter().collect() };
         // What a project says of a document holds for the case, when all the documents of the case agree.
         let mut from: BTreeMap<&str, Vec<(usize, &str)>> = BTreeMap::new();
@@ -221,7 +236,7 @@ pub fn table(p: &Project, name: &str) -> Result<Dataset> {
     }
 
     // Our own columns keep their names, so they come first when names are made different.
-    let used: Vec<usize> = (0..codes.len()).filter(|i| codes[*i].codable || f.codings.iter().any(|c| c.code == *i)).collect();
+    let used: Vec<usize> = (0..codes.len()).filter(|i| !doubles.contains(i)).filter(|i| codes[*i].codable || f.codings.iter().any(|c| c.code == *i)).collect();
     let digits = used.len().to_string().len();
     let mut ours = vec!["case_id".to_string(), "case_name".into(), "documents".into()];
     for k in 1..=used.len() {
@@ -300,12 +315,12 @@ pub fn table(p: &Project, name: &str) -> Result<Dataset> {
     notes.extend((empty > 0).then(|| Finding::kept(Topic::Cases, "Cases without a document have empty cells for the codes, not 0", empty)));
     let mut lost = |topic, what: &str, n: usize| notes.extend((n > 0).then(|| Finding::lost_all(topic, what, n)));
     let n = |k: &str| root.count(k);
-    lost(Topic::Codes, "Codes that only group others, which have no counts of their own", codes.len() - used.len());
+    lost(Topic::Codes, "Codes that only group others, which have no counts of their own", codes.len() - doubles.len() - used.len());
     lost(Topic::Sources, "The documents themselves: a table holds only the counts", sources.len());
     lost(Topic::Codings, "Where each coding is and who made it: a table holds only the counts", f.codings.len());
     lost(Topic::Codings, "Codings whose place could not be told, which are not counted", f.unplaced + f.unknown);
     lost(Topic::Codings, "Codes put on a case itself and not on its documents, which are not counted", cases.iter().map(|c| c.all("CodeRef").count()).sum());
-    lost(Topic::Codes, "Definitions and colors of codes", codes.iter().filter(|c| !c.definition.trim().is_empty() || !c.color.is_empty()).count());
+    lost(Topic::Codes, "Definitions and colors of codes", codes.iter().enumerate().filter(|(i, c)| !doubles.contains(i) && (!c.definition.trim().is_empty() || !c.color.is_empty())).count());
     lost(Topic::Cases, "Descriptions of cases", cases.iter().filter(|c| c.one("Description").is_some_and(|d| !d.text.trim().is_empty())).count());
     lost(Topic::Cases, "Second values of one variable", second);
     lost(Topic::Cases, "Documents whose own variables could not be given to a case", unused.len());
