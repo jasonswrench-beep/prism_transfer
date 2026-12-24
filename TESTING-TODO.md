@@ -27,6 +27,8 @@ Everything else is in `docs/VALIDATION-REPORT.md`. Use invented files only. The 
 
 ## 4. QualCoder
 
+Done once, for 0.1.4 on 2026-12-23, with QualCoder 4.0 and invented interviews. Two transcripts, and a project with 5 codes and 4 codings, came in with every text, code and coding right. A project exported from QualCoder had its codings a few letters off, and Prism Transfer put all 4 back on their words. QualCoder takes the names of the cases and not which turns belong to them, and it picks its own nearest colors. Do these steps again after a change to projects.
+
 1. In QualCoder 4.0, open a small invented project with a few codes, and export it as a REFI-QDA project.
 2. In Prism Transfer, choose that `.qdpx`, choose **QDA project** under **To**, and click **Transfer**.
 3. In QualCoder, import the new file. Every coding should be on the same words.
