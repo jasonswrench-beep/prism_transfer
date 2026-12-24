@@ -1,12 +1,12 @@
 # Validation report
 
-Written by `TEST PRISM TRANSFER.bat` on 2026-12-23, from commit b482bbb.
+Written by `TEST PRISM TRANSFER.bat` on 2026-12-23, from commit c1a55d5 with changes not yet committed.
 
 Every file used is invented. A check whose program is not on this computer is reported as skipped.
 
 | Check | Result | Detail |
 | --- | --- | --- |
-| Engine tests | passed | 72 passed, 0 failed, in 16 seconds |
+| Engine tests | passed | 73 passed, 0 failed, in 27 seconds |
 | Licences | passed | every dependency has an accepted licence |
 | Window interface | passed | type check and build |
 | Contrast of text and controls | passed | 3 looks pass |
@@ -19,4 +19,4 @@ Every file used is invented. A check whose program is not on this computer is re
 | The published schema accepts .qdpx | passed | 3 projects written here |
 | QualCoder and pyrefiqda open .qdpx | skipped | not installed here; TESTING-TODO.md has the steps for QualCoder |
 | Value labels from a .sas7bcat | skipped | no invented catalog can be made without SAS; TESTING-TODO.md has the steps |
-| Damaged files | passed | 209130 damaged files read, 69811 of them still sound enough to open; No panic, no hang and no runaway memory |
+| Damaged files | passed | 175789 damaged files read, 59078 of them still sound enough to open; No panic, no hang and no runaway memory |

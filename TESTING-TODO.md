@@ -29,12 +29,13 @@ Everything else is in `docs/VALIDATION-REPORT.md`. Use invented files only. The 
 
 Done once, for 0.1.4 on 2026-12-23, with QualCoder 4.0 and invented interviews. Two transcripts, and a project with 5 codes and 4 codings, came in with every text, code and coding right. A project exported from QualCoder had its codings a few letters off, and Prism Transfer put all 4 back on their words. QualCoder takes the names of the cases and not which turns belong to them, and it picks its own nearest colors. Do these steps again after a change to projects.
 
-On the same day the project with codes also went into MAXQDA 27.0.1 and NVivo 15.7 and came back out, with every text, code and coding right both times. Both opened the two transcripts as well. The table made from an NVivo project had empty cells for its cases. This was put right after 0.1.4.
+On the same day the project with codes also went into MAXQDA 27.0.1 and NVivo 15.7 and came back out, with every text, code and coding right both times. Both opened the two transcripts as well. The table made from an NVivo project had empty cells for its cases. This was put right in 0.1.5. NVivo also gave each speaker their passages when a trial file listed the speakers as codes. The project that 0.1.5 writes with "For NVivo: write each case as a code too" is the same as that trial file, apart from the identifiers of the codings. The 0.1.5 file itself has not been opened in NVivo yet.
 
 1. In QualCoder 4.0, open a small invented project with a few codes, and export it as a REFI-QDA project.
 2. In Prism Transfer, choose that `.qdpx`, choose **QDA project** under **To**, and click **Transfer**.
 3. In QualCoder, import the new file. Every coding should be on the same words.
 4. Choose two transcripts together in Prism Transfer, make a `.qdpx`, and import that as well.
+5. For NVivo, open **More options**, then **Format settings**, tick **For NVivo: write each case as a code too** and make the project again. In NVivo, **Cases** should show 2 references for each speaker, and **Codes** should not list the speakers.
 
 ## 5. SAS value labels
 
